@@ -21,13 +21,15 @@ def run_forensic_audit(
     """Runs the full dynamic ingestion -> CTL -> forensic checks -> evidence pack pipeline."""
     profile, records = ingest_document_to_ctl(statement_path, source_bank=source_bank)
 
+    from iffie.statutory_levy_checker import check_statutory_levies
     balance_findings = check_balance_breaks(records)
     duplicate_findings = detect_duplicate_debits(records)
     pattern_findings = detect_recurring_deductions(records)
     cbn_findings = validate_against_cbn_rules(records, registry_path=registry_path)
+    levy_findings = check_statutory_levies(records)
 
     all_findings: list[ForensicFinding] = (
-        balance_findings + duplicate_findings + pattern_findings + cbn_findings
+        balance_findings + duplicate_findings + pattern_findings + cbn_findings + levy_findings
     )
 
     total_debits = sum(Decimal(r.debit_ngn) for r in records)
