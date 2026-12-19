@@ -1,1 +1,12 @@
-[]
+[
+  {
+    "rule_id": "CBN-SMS-2020-001",
+    "circular_number": "FPR/DIR/GEN/CIR/07/042",
+    "charge_category": "SMS ALERT CHARGE",
+    "effective_from": "2020-01-01",
+    "effective_to": null,
+    "max_fee_ngn": "4.00",
+    "source_citation": "CBN Guide to Charges by Banks and Other Financial Institutions (Jan 2020), Sec. 10.6: SMS Alert max NGN 4.00 per message",
+    "approval_status": "APPROVED"
+  }
+]
