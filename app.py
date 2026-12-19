@@ -163,6 +163,50 @@ with tab_audit:
             st.dataframe(pd.DataFrame(ctl_list), width="stretch")
 
 with tab_rules:
+    st.subheader("Live CBN Circular & Guide Harvester (Zero Hardcoded Tariffs)")
+    st.caption(
+        "Fetch circulars directly from www.cbn.gov.ng or drop an official CBN Guide/Circular PDF; "
+        "IFFIE extracts verbatim fee clauses with SHA-256 verification into PENDING status."
+    )
+    h_col1, h_col2 = st.columns([1, 2])
+    with h_col1:
+        if st.button("Sync Live Circulars from www.cbn.gov.ng"):
+            try:
+                from iffie.cbn_scraper import harvest_cbn_circulars
+                h_res = harvest_cbn_circulars(registry_path=REGISTRY_PATH, max_documents=15)
+                st.success(
+                    f"Scanned {h_res['documents_scanned']} document(s) from {h_res['discovered_links']} link(s); "
+                    f"added {h_res['new_pending_rules_added']} new PENDING rule(s)."
+                )
+                if h_res.get("fetch_errors"):
+                    with st.expander("View CBN fetch notes"):
+                        st.write(h_res["fetch_errors"])
+                st.rerun()
+            except Exception as exc:
+                st.error(f"CBN live sync halted: {exc}")
+    with h_col2:
+        cbn_pdf = st.file_uploader(
+            "Or Upload Official CBN Circular / Guide to Charges PDF",
+            type=["pdf", "txt"],
+            key="cbn_official_pdf",
+        )
+        if cbn_pdf is not None and st.button("Extract Clauses from Uploaded CBN Document"):
+            try:
+                from iffie.cbn_scraper import harvest_cbn_pdf_bytes
+                p_res = harvest_cbn_pdf_bytes(
+                    pdf_bytes=cbn_pdf.getvalue(),
+                    source_label=cbn_pdf.name,
+                    registry_path=REGISTRY_PATH,
+                )
+                st.success(
+                    f"SHA-256 `{p_res['source_sha256'][:16]}...`: extracted {p_res['clauses_extracted']} clause(s), "
+                    f"added {p_res['new_pending_rules_added']} new PENDING rule(s)."
+                )
+                st.rerun()
+            except Exception as exc:
+                st.error(f"CBN document extraction halted: {exc}")
+
+    st.divider()
     st.subheader("Approval-Gated CBN Circular Registry")
     st.caption(
         "New rules enter strictly as PENDING and cannot evaluate transactions until explicitly approved."

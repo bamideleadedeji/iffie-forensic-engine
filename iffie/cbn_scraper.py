@@ -17,13 +17,14 @@ import json
 from pathlib import Path
 import re
 import ssl
-from urllib.parse import urljoin, urlparse
+from urllib.parse import quote, urljoin, urlparse, urlunparse
 from urllib.request import Request, urlopen
 
 from iffie.cbn_rules import CBNRule
 
 CBN_SEED_URLS: tuple[str, ...] = (
-    "https://cbn.gov.ng",
+    "https://www.cbn.gov.ng/",
+    "https://www.cbn.gov.ng/Documents/circulars",
     "https://cbn.gov.ng",
     "https://cbn.gov.ng",
 )
@@ -37,7 +38,13 @@ FEE_CLAUSE_RE = re.compile(
 )
 ISO_DATE_RE = re.compile(r"\b(20\d{2}-\d{2}-\d{2})\b")
 
+def _normalize_url(url: str) -> str:
+    p = urlparse(url.strip())
+    safe_path = quote(p.path, safe="/%")
+    return urlunparse((p.scheme, p.netloc, safe_path, p.params, p.query, ""))
+
 def _http_get_bytes(url: str, timeout: int = 25) -> tuple[bytes, str]:
+    url = _normalize_url(url)
     req = Request(url, headers={"User-Agent": USER_AGENT})
     try:
         with urlopen(req, timeout=timeout) as resp:
@@ -141,7 +148,7 @@ def harvest_cbn_circulars(
         try:
             body, ctype = _http_get_bytes(doc_url)
             digest = hashlib.sha256(body).hexdigest()
-            if doc_url.lower().endswith(".pdf") or "pdf" in ctype.lower() or body.startswith(b"%PDF"):
+            if body.startswith(b"%PDF"):
                 text = _extract_pdf_text_from_bytes(body)
             else:
                 text = re.sub(r"<[^>]+>", " ", body.decode("utf-8", errors="replace"))
@@ -175,3 +182,34 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+def harvest_cbn_pdf_bytes(
+    pdf_bytes: bytes,
+    source_label: str,
+    registry_path: str | Path = r"rules\cbn_rules_registry.json",
+) -> dict[str, object]:
+    """Extracts verbatim candidate CBN rules from an official CBN PDF/text payload into PENDING status."""
+    reg_p = Path(registry_path)
+    existing: list[dict[str, object]] = json.loads(reg_p.read_text(encoding="utf-8")) if reg_p.exists() else []
+    existing_ids = {str(r.get("rule_id")) for r in existing}
+
+    digest = hashlib.sha256(pdf_bytes).hexdigest()
+    text = _extract_pdf_text_from_bytes(pdf_bytes) if pdf_bytes.startswith(b"%PDF") else pdf_bytes.decode("utf-8", errors="replace")
+    candidates = extract_candidate_rules_from_text(text, source_url=source_label, doc_sha256=digest)
+
+    added = 0
+    for rule in candidates:
+        if rule.rule_id not in existing_ids:
+            existing.append(asdict(rule))
+            existing_ids.add(rule.rule_id)
+            added += 1
+
+    reg_p.parent.mkdir(parents=True, exist_ok=True)
+    reg_p.write_text(json.dumps(existing, indent=2) + "\n", encoding="utf-8")
+    return {
+        "source": source_label,
+        "source_sha256": digest,
+        "clauses_extracted": len(candidates),
+        "new_pending_rules_added": added,
+        "total_registry_rules": len(existing),
+    }
