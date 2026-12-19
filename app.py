@@ -1,8 +1,4 @@
-"""Streamlit Interactive Forensic Desk for IFFIE.
-
-Supports file upload (CSV, Excel, PDF, image, pure text) or pasted plain text,
-human-approval CBN rule governance, and SHA-256 evidence pack downloads.
-"""
+"""Streamlit Interactive Forensic Desk for IFFIE."""
 from __future__ import annotations
 
 import json
@@ -12,10 +8,18 @@ import tempfile
 import pandas as pd
 import streamlit as st
 
+from iffie.audit_ledger import append_audit_event, verify_audit_ledger
+from iffie.cbn_scraper import harvest_cbn_circulars, harvest_cbn_pdf_bytes
+from iffie.cross_reconciler import reconcile_two_ledgers
+from iffie.ingestion_pipeline import ingest_document_to_ctl
+from iffie.litigation_pack import build_litigation_pack_files
 from iffie.report_exporter import run_forensic_audit
 from iffie.rule_manager import propose_rule, set_rule_status
+from iffie.statutory_levy_checker import propose_levy_rule, set_levy_rule_status
 
 REGISTRY_PATH = Path("rules/cbn_rules_registry.json")
+LEVY_REG_PATH = Path("rules/statutory_levy_registry.json")
+LEDGER_PATH = Path("evidence/immutable_audit_ledger.jsonl")
 
 st.set_page_config(
     page_title="IFFIE — Institutional Financial Forensic Intelligence Engine",
@@ -28,9 +32,11 @@ st.caption(
     "SHA-256 Evidence Preservation | Approval-Gated CBN Rule Validation"
 )
 
-tab_audit, tab_rules = st.tabs([
+tab_audit, tab_rules, tab_cross, tab_ledger = st.tabs([
     "1. Statement Forensic Audit",
-    "2. CBN Rule Approval Queue",
+    "2. CBN & Statutory Rule Queue",
+    "3. Cross-Statement Reconciliation",
+    "4. Immutable Audit Chain",
 ])
 
 with tab_audit:
@@ -43,6 +49,10 @@ with tab_audit:
         )
     with col_bank:
         source_bank = st.text_input("Source Bank Label (optional metadata)", value="UNSPECIFIED")
+        rate_choice = st.selectbox(
+            "Recovery Commission Rate (BOJ Scale)",
+            ["Auto (BOJ Scale 5%-10%)", "5%", "6%", "7%", "8%", "9%", "10%"],
+        )
 
     uploaded_file = None
     pasted_text = ""
@@ -74,14 +84,28 @@ with tab_audit:
                         in_path = tmp_root / "pasted_statement.txt"
                         in_path.write_text(pasted_text, encoding="utf-8")
 
-                    from iffie.litigation_pack import build_litigation_pack_files
                     json_fp, md_fp, bundle = run_forensic_audit(
                         statement_path=in_path,
                         registry_path=REGISTRY_PATH,
                         output_dir=tmp_root / "evidence",
                         source_bank=source_bank.strip() or "UNSPECIFIED",
                     )
-                    pdf_fp, html_fp, risk = build_litigation_pack_files(bundle, output_dir=tmp_root / "evidence")
+                    sel_pct = None if rate_choice.startswith("Auto") else rate_choice.rstrip("%")
+                    pdf_fp, html_fp, risk = build_litigation_pack_files(
+                        bundle,
+                        output_dir=tmp_root / "evidence",
+                        selected_rate_pct=sel_pct,
+                    )
+                    append_audit_event(
+                        event_type="UI_FORENSIC_STATEMENT_AUDIT",
+                        actor="IFFIE_STREAMLIT_DESK",
+                        details={
+                            "source_file": bundle["document_profile"]["source_file"],
+                            "source_sha256": bundle["document_profile"]["source_sha256"],
+                            "summary_counts": bundle["summary_counts"],
+                        },
+                        ledger_path=LEDGER_PATH,
+                    )
                     st.session_state["iffie_bundle"] = bundle
                     st.session_state["iffie_risk"] = risk
                     st.session_state["iffie_json_bytes"] = json_fp.read_bytes()
@@ -99,12 +123,12 @@ with tab_audit:
         bundle = st.session_state["iffie_bundle"]
         prof = bundle["document_profile"]
         counts = bundle["summary_counts"]
+        risk = st.session_state.get("iffie_risk", {})
 
         st.success(
             f"Detected `{prof['doc_class']}` via `{prof['extraction_route']}` | "
             f"SHA-256: `{prof['source_sha256']}`"
         )
-
         m1, m2, m3, m4, m5 = st.columns(5)
         m1.metric("CTL Transactions", counts["ctl_transactions"])
         m2.metric("Balance PASS", counts["balance_reconciled_pass"])
@@ -112,116 +136,81 @@ with tab_audit:
         m4.metric("Duplicates / Patterns", f"{counts['duplicate_debit_candidates']} / {counts['recurring_deduction_patterns']}")
         m5.metric("CBN Excess / Unverified", f"{counts['cbn_excess_charge_candidates']} / {counts['cbn_unverified_pending_rule']}")
 
-        risk = st.session_state.get("iffie_risk", {})
         if risk:
             r1, r2, r3, r4 = st.columns(4)
             r1.metric("Forensic Severity Tier", risk["forensic_severity_tier"])
-            r2.metric("Verified CBN Recoverable (NGN)", f"NGN {risk['verified_cbn_excess_recoverable_ngn']}")
-            r3.metric("Balance Discrepancy (NGN)", f"NGN {risk['balance_break_discrepancy_ngn']}")
-            r4.metric("Duplicate Exposure (Review)", f"NGN {risk['duplicate_candidate_exposure_ngn']}")
+            r2.metric("Verified CBN Recoverable", f"NGN {risk['verified_cbn_excess_recoverable_ngn']}")
+            r3.metric("Balance Discrepancy", f"NGN {risk['balance_break_discrepancy_ngn']}")
+            r4.metric("Duplicate Exposure", f"NGN {risk['duplicate_candidate_exposure_ngn']}")
+            comm = risk.get("commission_schedule", {})
+            if comm:
+                st.info(
+                    f"BOJ Calibrated Tier: **{comm['boj_recommended_rate_pct']}** ({comm['boj_rationale']}) | "
+                    f"Active Rate: **{comm['selected_rate_pct']}** -> Commission: **NGN {comm['consultant_commission_ngn']}** | "
+                    f"Net Client Refund: **NGN {comm['net_client_refund_ngn']}**"
+                )
+                with st.expander("View Calibrated 5% - 10% Client Recovery Commission Schedule"):
+                    st.dataframe(pd.DataFrame(comm["calibrated_schedule_5_to_10_pct"]), width="stretch")
 
         dl1, dl2, dl3, dl4 = st.columns(4)
         with dl1:
-            st.download_button(
-                "Download Court-Ready PDF Brief",
-                data=st.session_state["iffie_pdf_bytes"],
-                file_name=st.session_state["iffie_pdf_name"],
-                mime="application/pdf",
-            )
+            st.download_button("Download Court-Ready PDF Brief", data=st.session_state["iffie_pdf_bytes"], file_name=st.session_state["iffie_pdf_name"], mime="application/pdf")
         with dl2:
-            st.download_button(
-                "Download Printable HTML Brief",
-                data=st.session_state["iffie_html_bytes"],
-                file_name=st.session_state["iffie_html_name"],
-                mime="text/html",
-            )
+            st.download_button("Download Printable HTML Brief", data=st.session_state["iffie_html_bytes"], file_name=st.session_state["iffie_html_name"], mime="text/html")
         with dl3:
-            st.download_button(
-                "Download SHA-256 JSON Evidence Pack",
-                data=st.session_state["iffie_json_bytes"],
-                file_name=st.session_state["iffie_json_name"],
-                mime="application/json",
-            )
+            st.download_button("Download SHA-256 JSON Pack", data=st.session_state["iffie_json_bytes"], file_name=st.session_state["iffie_json_name"], mime="application/json")
         with dl4:
-            st.download_button(
-                "Download Markdown Report",
-                data=st.session_state["iffie_md_bytes"],
-                file_name=st.session_state["iffie_md_name"],
-                mime="text/markdown",
-            )
+            st.download_button("Download Markdown Report", data=st.session_state["iffie_md_bytes"], file_name=st.session_state["iffie_md_name"], mime="text/markdown")
 
         st.subheader("Forensic Findings & Verbatim Evidence")
-        findings_list = bundle["forensic_findings"]
-        if not findings_list:
-            st.info("No balance breaks, duplicates, recurring patterns, or debit rule checks triggered.")
+        if bundle["forensic_findings"]:
+            st.dataframe(pd.DataFrame(bundle["forensic_findings"]), width="stretch")
         else:
-            st.dataframe(pd.DataFrame(findings_list), width="stretch")
+            st.info("No balance breaks, duplicates, recurring patterns, or debit rule checks triggered.")
 
         st.subheader("Canonical Transaction Ledger (CTL)")
-        ctl_list = bundle["canonical_transaction_ledger"]
-        if ctl_list:
-            st.dataframe(pd.DataFrame(ctl_list), width="stretch")
+        if bundle["canonical_transaction_ledger"]:
+            st.dataframe(pd.DataFrame(bundle["canonical_transaction_ledger"]), width="stretch")
 
 with tab_rules:
     st.subheader("Live CBN Circular & Guide Harvester (Zero Hardcoded Tariffs)")
     st.caption(
-        "Fetch circulars directly from www.cbn.gov.ng or drop an official CBN Guide/Circular PDF; "
+        "Fetch circulars directly from www.cbn.gov.ng or upload an official CBN Guide/Circular PDF; "
         "IFFIE extracts verbatim fee clauses with SHA-256 verification into PENDING status."
     )
     h_col1, h_col2 = st.columns([1, 2])
     with h_col1:
         if st.button("Sync Live Circulars from www.cbn.gov.ng"):
             try:
-                from iffie.cbn_scraper import harvest_cbn_circulars
                 h_res = harvest_cbn_circulars(registry_path=REGISTRY_PATH, max_documents=15)
                 st.success(
-                    f"Scanned {h_res['documents_scanned']} document(s) from {h_res['discovered_links']} link(s); "
+                    f"Scanned {h_res['documents_scanned']} document(s); "
                     f"added {h_res['new_pending_rules_added']} new PENDING rule(s)."
                 )
-                if h_res.get("fetch_errors"):
-                    with st.expander("View CBN fetch notes"):
-                        st.write(h_res["fetch_errors"])
                 st.rerun()
             except Exception as exc:
                 st.error(f"CBN live sync halted: {exc}")
     with h_col2:
-        cbn_pdf = st.file_uploader(
-            "Or Upload Official CBN Circular / Guide to Charges PDF",
-            type=["pdf", "txt"],
-            key="cbn_official_pdf",
-        )
+        cbn_pdf = st.file_uploader("Upload Official CBN Circular / Guide PDF", type=["pdf", "txt"], key="cbn_official_pdf")
         if cbn_pdf is not None and st.button("Extract Clauses from Uploaded CBN Document"):
             try:
-                from iffie.cbn_scraper import harvest_cbn_pdf_bytes
-                p_res = harvest_cbn_pdf_bytes(
-                    pdf_bytes=cbn_pdf.getvalue(),
-                    source_label=cbn_pdf.name,
-                    registry_path=REGISTRY_PATH,
-                )
+                p_res = harvest_cbn_pdf_bytes(cbn_pdf.getvalue(), source_label=cbn_pdf.name, registry_path=REGISTRY_PATH)
                 st.success(
                     f"SHA-256 `{p_res['source_sha256'][:16]}...`: extracted {p_res['clauses_extracted']} clause(s), "
                     f"added {p_res['new_pending_rules_added']} new PENDING rule(s)."
                 )
                 st.rerun()
             except Exception as exc:
-                st.error(f"CBN document extraction halted: {exc}")
+                st.error(f"CBN extraction halted: {exc}")
 
     st.divider()
     st.subheader("Approval-Gated CBN Circular Registry")
-    st.caption(
-        "New rules enter strictly as PENDING and cannot evaluate transactions until explicitly approved."
-    )
-
     rules_data = json.loads(REGISTRY_PATH.read_text(encoding="utf-8")) if REGISTRY_PATH.exists() else []
-    if not rules_data:
-        st.info("No CBN rules registered yet. Propose one below.")
-    else:
+    if rules_data:
         st.dataframe(pd.DataFrame(rules_data), width="stretch")
-
-        rule_ids = [r["rule_id"] for r in rules_data]
         r_col1, r_col2, r_col3 = st.columns([2, 1, 1])
         with r_col1:
-            selected_rule = st.selectbox("Select Rule ID to Review", rule_ids)
+            selected_rule = st.selectbox("Select Rule ID to Review", [r["rule_id"] for r in rules_data])
         with r_col2:
             new_status = st.selectbox("Set Governance Status", ["APPROVED", "REJECTED", "PENDING"])
         with r_col3:
@@ -233,39 +222,101 @@ with tab_rules:
                 st.rerun()
 
     st.divider()
-    st.subheader("Propose New Date-Effective CBN Rule (Starts PENDING)")
-    with st.form("propose_cbn_rule_form"):
-        c1, c2, c3 = st.columns(3)
-        with c1:
-            rule_id = st.text_input("Rule ID", placeholder="CBN-NIP-2020-001")
-            circular_no = st.text_input("CBN Circular Number", placeholder="FPR/DIR/GEN/CIR/07/042")
-        with c2:
-            category = st.text_input("Charge Category Keyword", placeholder="NIP TRANSFER FEE")
-            max_fee = st.text_input("Max Allowed Fee (NGN)", placeholder="10.00")
-        with c3:
-            eff_from = st.text_input("Effective From (YYYY-MM-DD)", placeholder="2020-01-01")
-            eff_to = st.text_input("Effective To (optional YYYY-MM-DD)", placeholder="")
-        citation = st.text_input(
-            "Official CBN Guide / Circular Citation",
-            placeholder="CBN Guide to Charges (Jan 2020), Sec. 10.4",
-        )
-        submitted = st.form_submit_button("Submit Rule as PENDING")
-        if submitted:
-            if not all([rule_id.strip(), circular_no.strip(), category.strip(), max_fee.strip(), eff_from.strip(), citation.strip()]):
-                st.error("All fields except Effective To are required.")
+    st.subheader("Approval-Gated Statutory Levy Registry (EMTL / Stamp Duty & VAT)")
+    levy_rules = json.loads(LEVY_REG_PATH.read_text(encoding="utf-8")) if LEVY_REG_PATH.exists() else []
+    if levy_rules:
+        st.dataframe(pd.DataFrame(levy_rules), width="stretch")
+        lc1, lc2, lc3 = st.columns([2, 1, 1])
+        with lc1:
+            sel_levy = st.selectbox("Select Statutory Rule ID", [r["rule_id"] for r in levy_rules])
+        with lc2:
+            levy_status = st.selectbox("Set Levy Status", ["APPROVED", "REJECTED", "PENDING"], key="levy_status_sel")
+        with lc3:
+            st.write("")
+            st.write("")
+            if st.button("Update Levy Status"):
+                set_levy_rule_status(LEVY_REG_PATH, sel_levy, levy_status)
+                st.success(f"Updated `{sel_levy}` to `{levy_status}`.")
+                st.rerun()
+
+with tab_cross:
+    st.subheader("Cross-Statement & Multi-Bank Transfer Reconciliation")
+    st.caption(
+        "Reconcile Statement A (sending bank or cashbook) debits against Statement B (receiving bank or ERP) credits "
+        "by exact reference, exact amount within a date window, or split credits."
+    )
+    c_a, c_b, c_gap = st.columns([2, 2, 1])
+    with c_a:
+        file_a = st.file_uploader("Statement A (Sender / Cashbook)", type=["csv", "tsv", "xlsx", "xls", "pdf", "png", "jpg", "jpeg", "tif", "tiff", "txt"], key="cross_file_a")
+    with c_b:
+        file_b = st.file_uploader("Statement B (Receiver / ERP Ledger)", type=["csv", "tsv", "xlsx", "xls", "pdf", "png", "jpg", "jpeg", "tif", "tiff", "txt"], key="cross_file_b")
+    with c_gap:
+        day_gap = st.number_input("Max Day Window (+/-)", min_value=0, max_value=14, value=2, step=1)
+
+    if st.button("Run Cross-Statement Reconciliation", type="primary"):
+        if file_a is None or file_b is None:
+            st.warning("Upload both Statement A and Statement B first.")
+        else:
+            try:
+                with tempfile.TemporaryDirectory() as tmp_d:
+                    tr = Path(tmp_d)
+                    pa = tr / file_a.name
+                    pb = tr / file_b.name
+                    pa.write_bytes(file_a.getvalue())
+                    pb.write_bytes(file_b.getvalue())
+                    _, recs_a = ingest_document_to_ctl(pa, source_bank=file_a.name)
+                    _, recs_b = ingest_document_to_ctl(pb, source_bank=file_b.name)
+                    st.session_state["iffie_cross"] = reconcile_two_ledgers(recs_a, recs_b, max_day_gap=int(day_gap))
+            except Exception as exc:
+                st.error(f"Cross-reconciliation halted cleanly: {exc}")
+
+    if "iffie_cross" in st.session_state:
+        cout = st.session_state["iffie_cross"]
+        cs = cout["summary"]
+        k1, k2, k3, k4 = st.columns(4)
+        k1.metric("Matched Exact", cs["matched_exact"])
+        k2.metric("Split Credit Candidates", cs["split_credit_candidates"])
+        k3.metric("Uncredited Outflows", cs["uncredited_outflows"])
+        k4.metric("Uncredited Total (NGN)", f"NGN {cs['uncredited_total_ngn']}")
+        st.download_button("Download Cross-Reconciliation JSON", data=json.dumps(cout, indent=2).encode("utf-8"), file_name="iffie_cross_reconciliation.json", mime="application/json")
+        if cout["reconciliation_items"]:
+            st.dataframe(pd.DataFrame(cout["reconciliation_items"]), width="stretch")
+
+with tab_ledger:
+    st.subheader("Immutable SHA-256 Hash-Chained Audit Ledger")
+    st.caption(
+        "Every forensic audit and CBN rule governance decision is linked via cryptographic SHA-256 digests "
+        "(prev_hash -> entry_hash) for tamper-evident chain of custody."
+    )
+    v_col1, v_col2 = st.columns([1, 2])
+    with v_col1:
+        if st.button("Verify SHA-256 Chain Integrity", type="primary"):
+            ok, count, msg = verify_audit_ledger(LEDGER_PATH)
+            st.session_state["iffie_ledger_check"] = (ok, count, msg)
+    with v_col2:
+        if "iffie_ledger_check" in st.session_state:
+            ok, count, msg = st.session_state["iffie_ledger_check"]
+            if ok:
+                st.success(f"Chain Status: {msg}")
             else:
-                try:
-                    propose_rule(
-                        registry_path=REGISTRY_PATH,
-                        rule_id=rule_id.strip(),
-                        circular_number=circular_no.strip(),
-                        charge_category=category.strip(),
-                        effective_from=eff_from.strip(),
-                        max_fee_ngn=max_fee.strip(),
-                        source_citation=citation.strip(),
-                        effective_to=eff_to.strip() or None,
-                    )
-                    st.success(f"Proposed `{rule_id.strip()}` in PENDING status.")
-                    st.rerun()
-                except Exception as exc:
-                    st.error(str(exc))
+                st.error(f"Chain Alert: {msg}")
+
+    if not LEDGER_PATH.exists():
+        st.info("No chained entries recorded yet. Run an audit in Tab 1 or review a rule in Tab 2 to initialize the ledger.")
+    else:
+        raw_lines = [ln.strip() for ln in LEDGER_PATH.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        entries = [json.loads(ln) for ln in raw_lines]
+        st.download_button("Download Immutable Audit Ledger (.jsonl)", data=LEDGER_PATH.read_bytes(), file_name="immutable_audit_ledger.jsonl", mime="application/x-ndjson")
+        display_rows = [
+            {
+                "seq": e.get("seq"),
+                "timestamp_utc": e.get("timestamp_utc"),
+                "event_type": e.get("event_type"),
+                "actor": e.get("actor"),
+                "prev_hash": str(e.get("prev_hash", ""))[:16] + "...",
+                "entry_hash": str(e.get("entry_hash", ""))[:16] + "...",
+                "details": json.dumps(e.get("details", {})),
+            }
+            for e in reversed(entries)
+        ]
+        st.dataframe(pd.DataFrame(display_rows), width="stretch")
