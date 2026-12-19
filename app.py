@@ -74,17 +74,24 @@ with tab_audit:
                         in_path = tmp_root / "pasted_statement.txt"
                         in_path.write_text(pasted_text, encoding="utf-8")
 
+                    from iffie.litigation_pack import build_litigation_pack_files
                     json_fp, md_fp, bundle = run_forensic_audit(
                         statement_path=in_path,
                         registry_path=REGISTRY_PATH,
                         output_dir=tmp_root / "evidence",
                         source_bank=source_bank.strip() or "UNSPECIFIED",
                     )
+                    pdf_fp, html_fp, risk = build_litigation_pack_files(bundle, output_dir=tmp_root / "evidence")
                     st.session_state["iffie_bundle"] = bundle
+                    st.session_state["iffie_risk"] = risk
                     st.session_state["iffie_json_bytes"] = json_fp.read_bytes()
                     st.session_state["iffie_json_name"] = json_fp.name
                     st.session_state["iffie_md_bytes"] = md_fp.read_bytes()
                     st.session_state["iffie_md_name"] = md_fp.name
+                    st.session_state["iffie_pdf_bytes"] = pdf_fp.read_bytes()
+                    st.session_state["iffie_pdf_name"] = pdf_fp.name
+                    st.session_state["iffie_html_bytes"] = html_fp.read_bytes()
+                    st.session_state["iffie_html_name"] = html_fp.name
             except Exception as exc:
                 st.error(f"Audit halted cleanly without guessing values: {exc}")
 
@@ -105,17 +112,39 @@ with tab_audit:
         m4.metric("Duplicates / Patterns", f"{counts['duplicate_debit_candidates']} / {counts['recurring_deduction_patterns']}")
         m5.metric("CBN Excess / Unverified", f"{counts['cbn_excess_charge_candidates']} / {counts['cbn_unverified_pending_rule']}")
 
-        dl1, dl2 = st.columns(2)
+        risk = st.session_state.get("iffie_risk", {})
+        if risk:
+            r1, r2, r3, r4 = st.columns(4)
+            r1.metric("Forensic Severity Tier", risk["forensic_severity_tier"])
+            r2.metric("Verified CBN Recoverable (NGN)", f"NGN {risk['verified_cbn_excess_recoverable_ngn']}")
+            r3.metric("Balance Discrepancy (NGN)", f"NGN {risk['balance_break_discrepancy_ngn']}")
+            r4.metric("Duplicate Exposure (Review)", f"NGN {risk['duplicate_candidate_exposure_ngn']}")
+
+        dl1, dl2, dl3, dl4 = st.columns(4)
         with dl1:
+            st.download_button(
+                "Download Court-Ready PDF Brief",
+                data=st.session_state["iffie_pdf_bytes"],
+                file_name=st.session_state["iffie_pdf_name"],
+                mime="application/pdf",
+            )
+        with dl2:
+            st.download_button(
+                "Download Printable HTML Brief",
+                data=st.session_state["iffie_html_bytes"],
+                file_name=st.session_state["iffie_html_name"],
+                mime="text/html",
+            )
+        with dl3:
             st.download_button(
                 "Download SHA-256 JSON Evidence Pack",
                 data=st.session_state["iffie_json_bytes"],
                 file_name=st.session_state["iffie_json_name"],
                 mime="application/json",
             )
-        with dl2:
+        with dl4:
             st.download_button(
-                "Download Markdown Investigation Report",
+                "Download Markdown Report",
                 data=st.session_state["iffie_md_bytes"],
                 file_name=st.session_state["iffie_md_name"],
                 mime="text/markdown",

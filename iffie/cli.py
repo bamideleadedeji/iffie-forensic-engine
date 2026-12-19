@@ -14,15 +14,19 @@ def main() -> None:
     parser.add_argument("--bank", default="UNSPECIFIED", help="Optional bank label for CTL metadata.")
     args = parser.parse_args()
 
+    from iffie.litigation_pack import build_litigation_pack_files
     json_path, md_path, bundle = run_forensic_audit(
         statement_path=args.statement,
         registry_path=args.registry,
         output_dir=args.output_dir,
         source_bank=args.bank,
     )
-    print(json.dumps(bundle["summary_counts"], indent=2))
+    pdf_path, html_path, risk = build_litigation_pack_files(bundle, output_dir=args.output_dir)
+    print(json.dumps({"summary_counts": bundle["summary_counts"], "forensic_risk_summary": risk}, indent=2))
     print(f"JSON Evidence Pack : {json_path}")
     print(f"Markdown Report    : {md_path}")
+    print(f"Court-Ready PDF    : {pdf_path}")
+    print(f"Printable Brief    : {html_path}")
 
 if __name__ == "__main__":
     main()
