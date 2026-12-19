@@ -24,13 +24,14 @@ from iffie.cbn_rules import CBNRule
 CBN_SEED_URLS: tuple[str, ...] = (
     "https://cbn.gov.ng",
     "https://cbn.gov.ng",
+    "https://cbn.gov.ng",
 )
 
 USER_AGENT = "IFFIE-Forensic-Regulatory-Harvester/1.0 (+https://github.com)"
 
 CIRCULAR_REF_RE = re.compile(r"\b([A-Z]{2,5}/[A-Z]{2,5}/[A-Z0-9/.-]{4,})\b")
 FEE_CLAUSE_RE = re.compile(
-    r"(?P<cat>[A-Z][A-Za-z0-9\s/()&-]{4,60}?)\s*(?:capped\s+at|maximum\s+of|not\s+exceeding|charge\s+of|fee\s+of|@|:|-)\s*(?:NGN|N|₦)\s*(?P<amt>[0-9][0-9,]*\.\d{2})",
+    r"(?P<cat>[A-Za-z][A-Za-z0-9 /()&-]{3,60}?)\s+(?:capped\s+at|maximum\s+of|not\s+exceeding|charge\s+of|fee\s+of)\s+(?:NGN|N|₦)\s*(?P<amt>[0-9][0-9,]*\.\d{2})",
     re.IGNORECASE,
 )
 ISO_DATE_RE = re.compile(r"\b(20\d{2}-\d{2}-\d{2})\b")
