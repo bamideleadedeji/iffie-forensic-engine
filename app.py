@@ -155,12 +155,12 @@ with tab_audit:
         if not findings_list:
             st.info("No balance breaks, duplicates, recurring patterns, or debit rule checks triggered.")
         else:
-            st.dataframe(pd.DataFrame(findings_list), use_container_width=True)
+            st.dataframe(pd.DataFrame(findings_list), width="stretch")
 
         st.subheader("Canonical Transaction Ledger (CTL)")
         ctl_list = bundle["canonical_transaction_ledger"]
         if ctl_list:
-            st.dataframe(pd.DataFrame(ctl_list), use_container_width=True)
+            st.dataframe(pd.DataFrame(ctl_list), width="stretch")
 
 with tab_rules:
     st.subheader("Approval-Gated CBN Circular Registry")
@@ -172,7 +172,7 @@ with tab_rules:
     if not rules_data:
         st.info("No CBN rules registered yet. Propose one below.")
     else:
-        st.dataframe(pd.DataFrame(rules_data), use_container_width=True)
+        st.dataframe(pd.DataFrame(rules_data), width="stretch")
 
         rule_ids = [r["rule_id"] for r in rules_data]
         r_col1, r_col2, r_col3 = st.columns([2, 1, 1])
