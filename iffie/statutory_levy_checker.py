@@ -181,3 +181,48 @@ def check_statutory_levies(
                 )
 
     return findings
+
+def propose_levy_rule(
+    registry_path: str | Path,
+    rule_id: str,
+    statute_citation: str,
+    levy_type: str,
+    keyword_pattern: str,
+    effective_from: str,
+    rate_or_flat_ngn: str,
+    min_underlying_ngn: str = "0.00",
+    effective_to: str | None = None,
+) -> StatutoryLevyRule:
+    p = Path(registry_path)
+    items: list[dict[str, object]] = json.loads(p.read_text(encoding="utf-8")) if p.exists() else []
+    if any(r.get("rule_id") == rule_id for r in items):
+        raise ValueError(f"Statutory Rule ID '{rule_id}' already exists.")
+    rule = StatutoryLevyRule(
+        rule_id=rule_id,
+        statute_citation=statute_citation,
+        levy_type=levy_type,
+        keyword_pattern=keyword_pattern,
+        effective_from=effective_from,
+        effective_to=effective_to,
+        rate_or_flat_ngn=rate_or_flat_ngn,
+        min_underlying_ngn=min_underlying_ngn,
+        approval_status="PENDING",
+    )
+    from dataclasses import asdict
+    items.append(asdict(rule))
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(items, indent=2) + "\n", encoding="utf-8")
+    return rule
+
+def set_levy_rule_status(registry_path: str | Path, rule_id: str, status: str) -> dict[str, object]:
+    upper = status.strip().upper()
+    if upper not in VALID_APPROVAL_STATUSES:
+        raise ValueError(f"Invalid status '{status}'.")
+    p = Path(registry_path)
+    items: list[dict[str, object]] = json.loads(p.read_text(encoding="utf-8")) if p.exists() else []
+    for item in items:
+        if item.get("rule_id") == rule_id:
+            item["approval_status"] = upper
+            p.write_text(json.dumps(items, indent=2) + "\n", encoding="utf-8")
+            return item
+    raise KeyError(f"Statutory Rule ID '{rule_id}' not found.")
