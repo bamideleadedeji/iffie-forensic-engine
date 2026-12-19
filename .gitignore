@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+evidence/*
+!evidence/.gitkeep
+.pytest_cache/
+.venv/
