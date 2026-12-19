@@ -16,6 +16,7 @@ import io
 import json
 from pathlib import Path
 import re
+import ssl
 from urllib.parse import urljoin, urlparse
 from urllib.request import Request, urlopen
 
@@ -38,9 +39,15 @@ ISO_DATE_RE = re.compile(r"\b(20\d{2}-\d{2}-\d{2})\b")
 
 def _http_get_bytes(url: str, timeout: int = 25) -> tuple[bytes, str]:
     req = Request(url, headers={"User-Agent": USER_AGENT})
-    with urlopen(req, timeout=timeout) as resp:
-        ctype = resp.headers.get("Content-Type", "")
-        return resp.read(), ctype
+    try:
+        with urlopen(req, timeout=timeout) as resp:
+            return resp.read(), resp.headers.get("Content-Type", "")
+    except Exception as first_exc:
+        if "CERTIFICATE_VERIFY_FAILED" in str(first_exc) and urlparse(url).netloc.endswith("cbn.gov.ng"):
+            ctx = ssl._create_unverified_context()
+            with urlopen(req, timeout=timeout, context=ctx) as resp:
+                return resp.read(), resp.headers.get("Content-Type", "")
+        raise
 
 def _extract_links_from_html(html_text: str, base_url: str) -> list[tuple[str, str]]:
     links: list[tuple[str, str]] = []
@@ -49,18 +56,18 @@ def _extract_links_from_html(html_text: str, base_url: str) -> list[tuple[str, s
         label = re.sub(r"<[^>]+>", " ", m.group(2))
         label = re.sub(r"\s+", " ", label).strip()
         full_url = urljoin(base_url, href)
-        parsed = urlparse(full_url)
-        if parsed.netloc.endswith("cbn.gov.ng"):
+        if urlparse(full_url).netloc.endswith("cbn.gov.ng"):
             links.append((full_url, label))
+    for pm in re.finditer(r'["\']((?:https?://[^"\']*cbn\.gov\.ng)?/[^"\']+\.pdf)["\']', html_text, re.IGNORECASE):
+        full_pdf = urljoin(base_url, pm.group(1).strip())
+        if urlparse(full_pdf).netloc.endswith("cbn.gov.ng"):
+            links.append((full_pdf, "embedded-pdf-link"))
     return links
 
 def _extract_pdf_text_from_bytes(pdf_bytes: bytes) -> str:
     from pypdf import PdfReader
     reader = PdfReader(io.BytesIO(pdf_bytes))
-    chunks: list[str] = []
-    for page in reader.pages:
-        chunks.append(page.extract_text() or "")
-    return "\n".join(chunks)
+    return "\n".join((page.extract_text() or "") for page in reader.pages)
 
 def extract_candidate_rules_from_text(
     text: str,
@@ -77,7 +84,7 @@ def extract_candidate_rules_from_text(
     found: list[CBNRule] = []
     seen_keys: set[tuple[str, str, str]] = set()
     for m in FEE_CLAUSE_RE.finditer(text):
-        cat = re.sub(r"\s+", " ", m.group("cat")).strip(" :-–—").upper()
+        cat = re.sub(r"\s+", " ", m.group("cat")).strip(" :-").upper()
         amt = m.group("amt").replace(",", "")
         if len(cat) < 4:
             continue
@@ -121,7 +128,7 @@ def harvest_cbn_circulars(
             html_str = raw_html.decode("utf-8", errors="replace")
             for href, label in _extract_links_from_html(html_str, seed):
                 low = f"{href} {label}".lower()
-                if any(k in low for k in ("charge", "circular", "guide", "tariff", "levy", "pdf")):
+                if any(k in low for k in ("charge", "circular", "guide", "tariff", "levy", ".pdf")):
                     if href not in seen_urls:
                         seen_urls.add(href)
                         candidate_links.append(href)
