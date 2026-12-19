@@ -161,9 +161,12 @@ def _write_minimal_pdf(lines: list[str], pdf_path: Path) -> None:
 def build_litigation_pack_files(
     bundle: dict[str, object],
     output_dir: str | Path = "evidence",
+    selected_rate_pct: str | None = None,
 ) -> tuple[Path, Path, dict[str, object]]:
     """Generates a printable HTML brief and court-ready PDF from an IFFIE audit bundle."""
     risk = compute_forensic_risk_summary(bundle)
+    comm = compute_recovery_commission_schedule(bundle, risk, selected_rate_pct=selected_rate_pct)
+    risk["commission_schedule"] = comm
     prof: dict[str, object] = dict(bundle.get("document_profile", {}))  # type: ignore[arg-type]
     counts: dict[str, object] = dict(bundle.get("summary_counts", {}))  # type: ignore[arg-type]
     findings: list[dict[str, object]] = list(bundle.get("forensic_findings", []))  # type: ignore[arg-type]
@@ -192,6 +195,12 @@ def build_litigation_pack_files(
         f"Recurring Deduction Patterns        : {risk['recurring_pattern_count']}",
         f"Unverified CBN Items (Pending Rule) : {risk['unverified_cbn_items_count']}",
         f"CTL Rows / Debits / Credits         : {counts.get('ctl_transactions', 0)} | NGN {counts.get('total_debits_ngn', '0.00')} | NGN {counts.get('total_credits_ngn', '0.00')}",
+        "-" * 78,
+        "CLIENT RECOVERY & BOJ COMMISSION SCHEDULE (5% - 10%)",
+        f"Verified Recoverable Base           : NGN {comm['verified_recoverable_base_ngn']}",
+        f"BOJ Calibrated Tier                 : {comm['boj_recommended_rate_pct']} - {comm['boj_rationale']}",
+        f"Selected Engagement Rate            : {comm['selected_rate_pct']} | Consultant Fee: NGN {comm['consultant_commission_ngn']} | Net to Client: NGN {comm['net_client_refund_ngn']}",
+        "  Scale: " + " | ".join(f"{r['commission_rate_pct']} -> Fee NGN {r['consultant_fee_ngn']} (Net NGN {r['net_client_refund_ngn']})" for r in comm["calibrated_schedule_5_to_10_pct"]),
         "=" * 78,
         "SCHEDULE OF FINDINGS & VERBATIM SOURCE EVIDENCE",
         "",
@@ -229,3 +238,63 @@ def build_litigation_pack_files(
     )
     html_path.write_text(html_doc, encoding="utf-8")
     return pdf_path, html_path, risk
+ALLOWED_COMMISSION_RATES = ("5", "6", "7", "8", "9", "10")
+
+def recommend_boj_commission_rate(bundle: dict[str, object], risk: dict[str, object]) -> tuple[str, str]:
+    """Calibrates 5%-10% recovery commission by client business scale (account turnover & volume)."""
+    counts: dict[str, object] = dict(bundle.get("summary_counts", {}))  # type: ignore[arg-type]
+    credits = Decimal(str(counts.get("total_credits_ngn", "0.00")))
+    debits = Decimal(str(counts.get("total_debits_ngn", "0.00")))
+    turnover = max(credits, debits)
+    tx_count = int(counts.get("ctl_transactions", 0))
+
+    if turnover >= Decimal("50000000.00") or tx_count >= 500:
+        return "10", "Enterprise / Major Corporate Tier (10%): Turnover >= NGN 50M or >= 500 transactions."
+    if turnover >= Decimal("10000000.00") or tx_count >= 250:
+        return "9", "Large Commercial Tier (9%): Turnover >= NGN 10M or >= 250 transactions."
+    if turnover >= Decimal("2500000.00") or tx_count >= 100:
+        return "8", "Upper-Medium Business Tier (8%): Turnover >= NGN 2.5M or >= 100 transactions."
+    if turnover >= Decimal("500000.00") or tx_count >= 40:
+        return "7", "Medium Shop / Wholesale Tier (7%): Turnover >= NGN 500k or >= 40 transactions."
+    if turnover >= Decimal("100000.00") or tx_count >= 15:
+        return "6", "Growing Shop Tier (6%): Turnover >= NGN 100k or >= 15 transactions."
+    return "5", "Micro / Small Shop Tier (5%): Baseline small-business turnover (< NGN 100k)."
+
+def compute_recovery_commission_schedule(
+    bundle: dict[str, object],
+    risk: dict[str, object],
+    selected_rate_pct: str | None = None,
+) -> dict[str, object]:
+    """Computes client net refund and consultant commission across 5%, 6%, 7%, 8%, 9%, and 10%."""
+    cbn_rec = Decimal(str(risk.get("verified_cbn_excess_recoverable_ngn", "0.00")))
+    bal_rec = Decimal(str(risk.get("balance_break_discrepancy_ngn", "0.00")))
+    total_recoverable = cbn_rec + bal_rec
+
+    boj_rate, boj_rationale = recommend_boj_commission_rate(bundle, risk)
+    active_rate = selected_rate_pct if selected_rate_pct in ALLOWED_COMMISSION_RATES else boj_rate
+
+    matrix: list[dict[str, str]] = []
+    active_fee = Decimal("0.00")
+    active_net = total_recoverable
+    for pct_str in ALLOWED_COMMISSION_RATES:
+        rate_dec = Decimal(pct_str) / Decimal("100")
+        fee_amt = (total_recoverable * rate_dec).quantize(Decimal("0.01"))
+        net_client = total_recoverable - fee_amt
+        if pct_str == active_rate:
+            active_fee = fee_amt
+            active_net = net_client
+        matrix.append({
+            "commission_rate_pct": f"{pct_str}%",
+            "consultant_fee_ngn": f"{fee_amt:.2f}",
+            "net_client_refund_ngn": f"{net_client:.2f}",
+        })
+
+    return {
+        "verified_recoverable_base_ngn": f"{total_recoverable:.2f}",
+        "boj_recommended_rate_pct": f"{boj_rate}%",
+        "boj_rationale": boj_rationale,
+        "selected_rate_pct": f"{active_rate}%",
+        "consultant_commission_ngn": f"{active_fee:.2f}",
+        "net_client_refund_ngn": f"{active_net:.2f}",
+        "calibrated_schedule_5_to_10_pct": matrix,
+    }

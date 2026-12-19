@@ -58,5 +58,24 @@ class TestLitigationPack(unittest.TestCase):
             self.assertIn(b"NGN 12.00", pdf_bytes)
             self.assertIn(b"%%EOF", pdf_bytes)
 
+
+    def test_boj_scale_calibrates_5_to_10_percent_by_shop_turnover(self) -> None:
+        from iffie.litigation_pack import compute_recovery_commission_schedule, recommend_boj_commission_rate
+        risk = {"verified_cbn_excess_recoverable_ngn": "1000.00", "balance_break_discrepancy_ngn": "0.00"}
+
+        small_shop = {"summary_counts": {"total_credits_ngn": "45000.00", "total_debits_ngn": "20000.00", "ctl_transactions": 8}}
+        growing_shop = {"summary_counts": {"total_credits_ngn": "250000.00", "total_debits_ngn": "100000.00", "ctl_transactions": 12}}
+        enterprise = {"summary_counts": {"total_credits_ngn": "60000000.00", "total_debits_ngn": "10000000.00", "ctl_transactions": 60}}
+
+        self.assertEqual(recommend_boj_commission_rate(small_shop, risk)[0], "5")
+        self.assertEqual(recommend_boj_commission_rate(growing_shop, risk)[0], "6")
+        self.assertEqual(recommend_boj_commission_rate(enterprise, risk)[0], "10")
+
+        sched = compute_recovery_commission_schedule(small_shop, risk)
+        self.assertEqual(sched["selected_rate_pct"], "5%")
+        self.assertEqual(sched["consultant_commission_ngn"], "50.00")
+        self.assertEqual(sched["net_client_refund_ngn"], "950.00")
+        self.assertEqual(len(sched["calibrated_schedule_5_to_10_pct"]), 6)
+
 if __name__ == "__main__":
     unittest.main()
