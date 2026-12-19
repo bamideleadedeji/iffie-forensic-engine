@@ -295,9 +295,22 @@ def ingest_document_to_ctl(
         return profile, records
 
     if profile.doc_class in ("IMAGE_SCAN", "SCANNED_IMAGE_PDF"):
-        raise RuntimeError(
-            f"{profile.doc_class} requires OCR before semantic reconstruction; no values were guessed."
-        )
+        from iffie.ocr_adapter import extract_ocr_pages
+        ocr_pages = extract_ocr_pages(p)
+        records: list[CanonicalRecord] = []
+        for page_res in ocr_pages:
+            page_recs = _reconstruct_from_text_lines(
+                page_res.text.splitlines(),
+                profile,
+                tier,
+                page_no=page_res.page_no,
+                source_bank=source_bank,
+                ocr_confidence=page_res.mean_confidence,
+            )
+            for r in page_recs:
+                tagged = tuple(list(r.extraction_rules_applied) + ["OCR_TESSERACT_PAGE"])
+                records.append(CanonicalRecord(**{**r.to_dict(), "extraction_rules_applied": tagged}))
+        return profile, records
 
     raw_text = p.read_text(encoding="utf-8-sig", errors="replace")
     return profile, _reconstruct_from_text_lines(raw_text.splitlines(), profile, tier, page_no=1, source_bank=source_bank)
