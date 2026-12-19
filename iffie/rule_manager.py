@@ -59,6 +59,12 @@ def set_rule_status(registry_path: str | Path, rule_id: str, status: str) -> dic
         if item.get("rule_id") == rule_id:
             item["approval_status"] = upper
             _write_registry(p, items)
+            from iffie.audit_ledger import append_audit_event
+            append_audit_event(
+                event_type="CBN_RULE_REVIEW",
+                actor="AUTHORIZED_REVIEWER",
+                details={"rule_id": rule_id, "new_status": upper, "registry": str(p)},
+            )
             return item
     raise KeyError(f"Rule ID '{rule_id}' not found in registry.")
 

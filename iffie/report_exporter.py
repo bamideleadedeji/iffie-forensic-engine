@@ -105,4 +105,15 @@ def run_forensic_audit(
             ])
 
     md_path.write_text("\n".join(md_lines) + "\n", encoding="utf-8")
+    from iffie.audit_ledger import append_audit_event
+    append_audit_event(
+        event_type="FORENSIC_STATEMENT_AUDIT",
+        actor="IFFIE_ENGINE",
+        details={
+            "source_file": profile.source_file,
+            "source_sha256": profile.source_sha256,
+            "summary_counts": bundle["summary_counts"],
+        },
+        ledger_path=out_root / "immutable_audit_ledger.jsonl",
+    )
     return json_path, md_path, bundle
