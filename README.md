@@ -1,15 +1,22 @@
-﻿# Institutional Financial Forensic Intelligence Engine (IFFIE)
+# Institutional Financial Forensic Intelligence Engine (IFFIE)
 
-Bank-agnostic statement ingestion, Canonical Transaction Ledger (CTL) normalization, verbatim evidence preservation, running-balance verification, duplicate/recurring deduction detection, and approval-gated Central Bank of Nigeria (CBN) regulatory rule validation.
+Bank-agnostic financial forensic platform with runtime document classification, Canonical Transaction Ledger (CTL), SHA-256 evidence preservation, tamper-evident hash-chained audit logging, and approval-gated CBN & statutory levy validation.
 
-## Core Design Principles
+## Release Status: v1.0.0 Architecture Freeze
 
-1. Zero Hardcoded Bank Templates: Classifies incoming documents dynamically at runtime (STRUCTURED_TABULAR, STRUCTURED_SPREADSHEET, SEARCHABLE_PDF, IMAGE_SCAN, SCANNED_IMAGE_PDF, UNSTRUCTURED_PURE_TEXT) and auto-verifies Debit/Credit column orientation against running-balance arithmetic.
-2. Zero Hardcoded Regulatory Tariffs: All CBN rules live in rules/cbn_rules_registry.json, enter strictly in PENDING status via iffie.rule_manager, and only evaluate transactions when approval_status == APPROVED and effective_from <= tx_date <= effective_to.
-3. Verbatim Evidence Preservation: Every CTL row and forensic finding retains source_file, source_sha256, page_no, line_span, raw_text, extraction_rules_applied, and measured Tesseract word confidence (ocr_confidence when OCR is used; null for native text).
+- **Core Architecture:** Principle-driven ingestion across CSV, Excel, searchable PDF, scanned image/PDF (Tesseract OCR), and unstructured pure text with zero hardcoded bank templates or unapproved tariffs.
+- **Governance & Audit Trail:** Human-approved CBN circular and statutory levy registries (PENDING -> APPROVED) recorded in an append-only SHA-256 hash-chained ledger (evidence/immutable_audit_ledger.jsonl).
+- **Regression Baseline:** Verified via python -m iffie.benchmark and 19 automated unit tests.
+
+## Prioritized Version 1.1 Roadmap (Evidence-Driven)
+
+1. **Statement Integrity & Field Provenance:** Deterministic quality metrics (SHA-256 integrity, balance continuity ratio, date/amount completeness, page order, and measured OCR confidence).
+2. **Multi-Statement Continuous Timeline:** Merge sequential monthly statements (Jan-Dec) into a continuous CTL with cross-month balance continuity and dormant-period detection.
+3. **Bank Layout Fingerprinting & Failure Queue:** Structural layout version tracking and human-reviewed extraction correction queue.
+4. **Explainable Decision Chains & Regulatory Knowledge Graph:** Step-by-step reasoning trees linking CBN circulars, superseding amendments, exemptions, and multi-bank reconciliation.
 
 ## Quick Start
 
     python -m unittest discover -s tests -v
-    python -m iffie.rule_manager list
-    python -m iffie.cli statement.txt --bank BANK_NAME
+    python -m iffie.benchmark
+    python -m streamlit run app.py
