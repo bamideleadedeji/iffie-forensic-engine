@@ -1,19 +1,13 @@
-# Institutional Financial Forensic Intelligence Engine (IFFIE)
+# IFFIE Forensic Platform
 
-Bank-agnostic financial forensic platform with runtime document classification, Canonical Transaction Ledger (CTL), SHA-256 evidence preservation, tamper-evident hash-chained audit logging, and approval-gated CBN & statutory levy validation.
+Bank-agnostic statement analysis with runtime classification, normalized ledger storage, cryptographic evidence tracking, and approval-gated regulatory checks.
 
-## Release Status: v1.0.0 Architecture Freeze
+## Release Status: Version 1.1 (v1.1.0) Complete
 
-- **Core Architecture:** Principle-driven ingestion across CSV, Excel, searchable PDF, scanned image/PDF (Tesseract OCR), and unstructured pure text with zero hardcoded bank templates or unapproved tariffs.
-- **Governance & Audit Trail:** Human-approved CBN circular and statutory levy registries (PENDING -> APPROVED) recorded in an append-only SHA-256 hash-chained ledger (evidence/immutable_audit_ledger.jsonl).
-- **Regression Baseline:** Verified via python -m iffie.benchmark and 19 automated unit tests.
-
-## Prioritized Version 1.1 Roadmap (Evidence-Driven)
-
-1. **Statement Integrity & Field Provenance:** Deterministic quality metrics (SHA-256 integrity, balance continuity ratio, date/amount completeness, page order, and measured OCR confidence).
-2. **Multi-Statement Continuous Timeline:** Merge sequential monthly statements (Jan-Dec) into a continuous CTL with cross-month balance continuity and dormant-period detection.
-3. **Bank Layout Fingerprinting & Failure Queue:** Structural layout version tracking and human-reviewed extraction correction queue.
-4. **Explainable Decision Chains & Regulatory Knowledge Graph:** Step-by-step reasoning trees linking CBN circulars, superseding amendments, exemptions, and multi-bank reconciliation.
+- **Core Architecture (v1.0.0):** Dynamic ingestion across tabular files, searchable documents, OCR scans, and plain text without hardcoded templates or unapproved tariffs.
+- **Integrity & Timeline (v1.1.0):** Automated statement quality scoring, multi-month statement merging, cross-month continuity checks, and dormancy detection.
+- **Layout Learning & Regulatory Graph (v1.1.0):** Structural layout version tracking, engineer review queues, temporal circular supersession graphs, and step-by-step decision trees.
+- **Verification:** Validated with 25 unit tests and the baseline accuracy suite.
 
 ## Quick Start
 

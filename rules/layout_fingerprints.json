@@ -8,8 +8,8 @@
     "extraction_route": "SEMANTIC_PURE_TEXT_RECONSTRUCTION",
     "detected_columns": [],
     "first_seen_utc": "2026-12-20T15:52:33Z",
-    "last_seen_utc": "2026-12-20T15:52:33Z",
-    "documents_seen": 1
+    "last_seen_utc": "2026-12-20T16:16:57Z",
+    "documents_seen": 3
   },
   {
     "institution": "SAMPLE BANK",
@@ -20,8 +20,8 @@
     "extraction_route": "SEMANTIC_PURE_TEXT_RECONSTRUCTION",
     "detected_columns": [],
     "first_seen_utc": "2026-12-20T15:52:33Z",
-    "last_seen_utc": "2026-12-20T15:52:33Z",
-    "documents_seen": 1
+    "last_seen_utc": "2026-12-20T16:16:57Z",
+    "documents_seen": 3
   },
   {
     "institution": "BENCH BANK A",
@@ -39,8 +39,8 @@
       "reference"
     ],
     "first_seen_utc": "2026-12-20T15:52:33Z",
-    "last_seen_utc": "2026-12-20T15:52:33Z",
-    "documents_seen": 1
+    "last_seen_utc": "2026-12-20T16:16:57Z",
+    "documents_seen": 3
   },
   {
     "institution": "BENCH BANK B",
@@ -51,7 +51,7 @@
     "extraction_route": "SEMANTIC_PURE_TEXT_RECONSTRUCTION",
     "detected_columns": [],
     "first_seen_utc": "2026-12-20T15:52:33Z",
-    "last_seen_utc": "2026-12-20T15:52:33Z",
-    "documents_seen": 1
+    "last_seen_utc": "2026-12-20T16:16:57Z",
+    "documents_seen": 3
   }
 ]

@@ -1,0 +1,49 @@
+{
+  "graph_summary": {
+    "total_nodes": 3,
+    "total_edges": 2,
+    "approved_cbn_rules": 1,
+    "approved_statutory_rules": 0
+  },
+  "nodes": [
+    {
+      "node_id": "CIRCULAR:FPR/DIR/GEN/CIR/07/042",
+      "node_type": "CBN_CIRCULAR",
+      "label": "FPR/DIR/GEN/CIR/07/042",
+      "metadata": {
+        "citation": "CBN Guide to Charges (Jan 2020), Sec. 10.6"
+      }
+    },
+    {
+      "node_id": "CATEGORY:SMS ALERT CHARGE",
+      "node_type": "FEE_CATEGORY",
+      "label": "SMS ALERT CHARGE",
+      "metadata": {}
+    },
+    {
+      "node_id": "RULE:CBN-SMS-2020-001",
+      "node_type": "TARIFF_RULE",
+      "label": "CBN-SMS-2020-001 (Max NGN 4.00)",
+      "metadata": {
+        "approval_status": "APPROVED",
+        "effective_from": "2020-01-01",
+        "effective_to": null,
+        "max_fee_ngn": "4.00",
+        "min_underlying_ngn": "0.00",
+        "max_underlying_ngn": null
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "CIRCULAR:FPR/DIR/GEN/CIR/07/042",
+      "relation": "ESTABLISHES_RULE",
+      "to": "RULE:CBN-SMS-2020-001"
+    },
+    {
+      "from": "RULE:CBN-SMS-2020-001",
+      "relation": "GOVERNS_CATEGORY",
+      "to": "CATEGORY:SMS ALERT CHARGE"
+    }
+  ]
+}
