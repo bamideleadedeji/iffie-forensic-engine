@@ -56,11 +56,14 @@ with tab_audit:
 
     uploaded_file = None
     pasted_text = ""
+    uploaded_files = []
     if input_mode.startswith("Upload"):
-        uploaded_file = st.file_uploader(
-            "Upload statement",
+        uploaded_files = st.file_uploader(
+            "Upload statement(s) — select 1 file for single audit or multiple sequential months (Jan, Feb, Mar...) for Continuous Timeline",
             type=["csv", "tsv", "xlsx", "xls", "pdf", "png", "jpg", "jpeg", "tif", "tiff", "txt"],
+            accept_multiple_files=True,
         )
+        uploaded_file = uploaded_files[0] if len(uploaded_files) == 1 else None
     else:
         pasted_text = st.text_area(
             "Paste pure-text bank statement entries",
@@ -69,11 +72,39 @@ with tab_audit:
         )
 
     if st.button("Run Forensic Audit", type="primary"):
+        has_multi = len(uploaded_files) > 1
         has_upload = uploaded_file is not None
         has_paste = bool(pasted_text.strip())
-        if not has_upload and not has_paste:
-            st.warning("Upload a statement file or paste pure-text statement lines first.")
+        if not has_multi and not has_upload and not has_paste:
+            st.warning("Upload one or more statement files or paste pure-text statement lines first.")
+        elif has_multi:
+            try:
+                from iffie.timeline_merger import merge_statements_timeline
+                with tempfile.TemporaryDirectory() as tmp_d:
+                    tr = Path(tmp_d)
+                    saved_paths = []
+                    for uf in uploaded_files:
+                        fp = tr / uf.name
+                        fp.write_bytes(uf.getvalue())
+                        saved_paths.append(fp)
+                    tl_out = merge_statements_timeline(
+                        saved_paths,
+                        source_bank=source_bank.strip() or "UNSPECIFIED",
+                        cbn_registry_path=REGISTRY_PATH,
+                        levy_registry_path=LEVY_REG_PATH,
+                    )
+                    append_audit_event(
+                        event_type="UI_MULTI_STATEMENT_TIMELINE",
+                        actor="IFFIE_STREAMLIT_DESK",
+                        details=tl_out["timeline_summary"],
+                        ledger_path=LEDGER_PATH,
+                    )
+                    st.session_state["iffie_timeline"] = tl_out
+                    st.session_state.pop("iffie_bundle", None)
+            except Exception as exc:
+                st.error(f"Multi-statement timeline halted cleanly: {exc}")
         else:
+            st.session_state.pop("iffie_timeline", None)
             try:
                 with tempfile.TemporaryDirectory() as tmp_dir:
                     tmp_root = Path(tmp_dir)
@@ -175,6 +206,38 @@ with tab_audit:
         st.subheader("Canonical Transaction Ledger (CTL)")
         if bundle["canonical_transaction_ledger"]:
             st.dataframe(pd.DataFrame(bundle["canonical_transaction_ledger"]), width="stretch")
+
+    if "iffie_timeline" in st.session_state:
+        tl = st.session_state["iffie_timeline"]
+        ts = tl["timeline_summary"]
+        st.success(
+            f"Continuous Multi-Statement Timeline: **{ts['statements_merged']} statements** "
+            f"(`{ts['timeline_period']}`) | Total CTL Rows: **{ts['total_ctl_transactions']}**"
+        )
+        t1, t2, t3, t4, t5 = st.columns(5)
+        t1.metric("Statements Merged", ts["statements_merged"])
+        t2.metric("Cross-Month Gaps", ts["cross_statement_balance_gaps"])
+        t3.metric("Dormant Periods", ts["dormant_periods_detected"])
+        t4.metric("Recurring Patterns", ts["recurring_patterns_across_months"])
+        t5.metric("CBN Excess Charges", ts["cbn_excess_charge_candidates"])
+
+        st.download_button(
+            "Download Continuous Timeline JSON Pack",
+            data=json.dumps(tl, indent=2).encode("utf-8"),
+            file_name="iffie_continuous_timeline.json",
+            mime="application/json",
+        )
+        if tl["dormant_periods"]:
+            st.subheader("Dormant Activity Periods Detected")
+            st.dataframe(pd.DataFrame(tl["dormant_periods"]), width="stretch")
+        st.subheader("Unified Multi-Month Forensic Findings")
+        if tl["unified_findings"]:
+            st.dataframe(pd.DataFrame(tl["unified_findings"]), width="stretch")
+        else:
+            st.info("No anomalies detected across the merged timeline.")
+        st.subheader("Continuous Canonical Transaction Ledger (CTL)")
+        if tl["continuous_ctl"]:
+            st.dataframe(pd.DataFrame(tl["continuous_ctl"]), width="stretch")
 
 with tab_rules:
     st.subheader("Live CBN Circular & Guide Harvester (Zero Hardcoded Tariffs)")
