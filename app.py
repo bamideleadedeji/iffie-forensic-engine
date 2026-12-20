@@ -125,10 +125,14 @@ with tab_audit:
         counts = bundle["summary_counts"]
         risk = st.session_state.get("iffie_risk", {})
 
+        integ = bundle.get("statement_integrity", {})
         st.success(
             f"Detected `{prof['doc_class']}` via `{prof['extraction_route']}` | "
-            f"SHA-256: `{prof['source_sha256']}`"
+            f"SHA-256: `{prof['source_sha256']}` | "
+            f"Statement Integrity: **{integ.get('integrity_score_pct', 0)}%** (`{integ.get('integrity_verdict', '')}`)"
         )
+        if integ.get("flags"):
+            st.warning("Integrity Review Flags: " + " | ".join(integ["flags"]))
         m1, m2, m3, m4, m5 = st.columns(5)
         m1.metric("CTL Transactions", counts["ctl_transactions"])
         m2.metric("Balance PASS", counts["balance_reconciled_pass"])

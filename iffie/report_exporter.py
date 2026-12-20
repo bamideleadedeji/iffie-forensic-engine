@@ -42,8 +42,11 @@ def run_forensic_audit(
         1 for f in cbn_findings if f.finding_type == "EXCESS_CHARGE_CANDIDATE"
     )
 
+    from iffie.integrity_scorer import compute_statement_integrity
+    integrity = compute_statement_integrity(profile, records)
     generated_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     bundle: dict[str, object] = {
+        "statement_integrity": integrity,
         "generated_utc": generated_utc,
         "document_profile": {
             "source_file": profile.source_file,
