@@ -42,6 +42,7 @@ def run_forensic_audit(
         1 for f in cbn_findings if f.finding_type == "EXCESS_CHARGE_CANDIDATE"
     )
 
+    out_root = Path(output_dir)
     from iffie.integrity_scorer import compute_statement_integrity
     from iffie.layout_fingerprinter import record_extraction_anomalies, register_layout_fingerprint
     from iffie.regulatory_graph import build_regulatory_knowledge_graph, explain_finding_decision_chain
@@ -87,7 +88,6 @@ def run_forensic_audit(
         "forensic_findings": [f.to_dict() for f in all_findings],
     }
 
-    out_root = Path(output_dir)
     out_root.mkdir(parents=True, exist_ok=True)
     stem = f"{Path(profile.source_file).stem}_{profile.source_sha256[:12]}"
     json_path = out_root / f"{stem}_audit.json"
