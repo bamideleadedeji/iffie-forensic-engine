@@ -44,14 +44,19 @@ def run_forensic_audit(
 
     from iffie.integrity_scorer import compute_statement_integrity
     from iffie.layout_fingerprinter import record_extraction_anomalies, register_layout_fingerprint
+    from iffie.regulatory_graph import build_regulatory_knowledge_graph, explain_finding_decision_chain
     integrity = compute_statement_integrity(profile, records)
     layout_fp = register_layout_fingerprint(profile, records, source_bank=source_bank)
     queued_anomalies = record_extraction_anomalies(profile, records)
+    reg_graph = build_regulatory_knowledge_graph(cbn_registry_path=registry_path)
+    decision_chains = [explain_finding_decision_chain(f.to_dict(), reg_graph) for f in all_findings]
     generated_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     bundle: dict[str, object] = {
         "statement_integrity": integrity,
         "layout_fingerprint": layout_fp,
         "extraction_anomalies_queued": queued_anomalies,
+        "regulatory_graph_summary": reg_graph["graph_summary"],
+        "explainable_decision_chains": decision_chains,
         "generated_utc": generated_utc,
         "document_profile": {
             "source_file": profile.source_file,

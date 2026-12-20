@@ -201,6 +201,10 @@ with tab_audit:
         st.subheader("Forensic Findings & Verbatim Evidence")
         if bundle["forensic_findings"]:
             st.dataframe(pd.DataFrame(bundle["forensic_findings"]), width="stretch")
+            chains = bundle.get("explainable_decision_chains", [])
+            if chains:
+                with st.expander("View Explainable Step-by-Step Decision Trees (Transaction -> Policy -> Evidence -> Verdict)"):
+                    st.dataframe(pd.DataFrame(chains), width="stretch")
         else:
             st.info("No balance breaks, duplicates, recurring patterns, or debit rule checks triggered.")
 
@@ -306,6 +310,21 @@ with tab_rules:
                 set_levy_rule_status(LEVY_REG_PATH, sel_levy, levy_status)
                 st.success(f"Updated `{sel_levy}` to `{levy_status}`.")
                 st.rerun()
+
+    st.divider()
+    st.subheader("Temporal Regulatory Knowledge Graph (Circulars -> Categories -> Supersessions)")
+    from iffie.regulatory_graph import build_regulatory_knowledge_graph
+    kg = build_regulatory_knowledge_graph(cbn_registry_path=REGISTRY_PATH, levy_registry_path=LEVY_REG_PATH)
+    gs = kg["graph_summary"]
+    g1, g2, g3, g4 = st.columns(4)
+    g1.metric("Graph Nodes", gs["total_nodes"])
+    g2.metric("Graph Edges", gs["total_edges"])
+    g3.metric("Approved CBN Rules", gs["approved_cbn_rules"])
+    g4.metric("Approved Statutory Rules", gs["approved_statutory_rules"])
+    with st.expander("Inspect Regulatory Knowledge Graph Nodes & Supersession Edges"):
+        st.dataframe(pd.DataFrame(kg["nodes"]), width="stretch")
+        if kg["edges"]:
+            st.dataframe(pd.DataFrame(kg["edges"]), width="stretch")
 
 with tab_cross:
     st.subheader("Cross-Statement & Multi-Bank Transfer Reconciliation")
