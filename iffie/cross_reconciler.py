@@ -177,3 +177,48 @@ def reconcile_two_ledgers(
         },
         "reconciliation_items": [r.to_dict() for r in results],
     }
+def reconcile_multi_bank_statements(
+    account_ledgers: dict[str, list[CanonicalRecord]],
+    max_day_gap: int = 2,
+) -> dict[str, object]:
+    """Reconciles transfers simultaneously across 3+ institutions/accounts."""
+    names = list(account_ledgers.keys())
+    pair_reports: list[dict[str, object]] = []
+    total_matched = 0
+    total_splits = 0
+    total_uncredited = 0
+
+    for i, src_name in enumerate(names):
+        for j, dst_name in enumerate(names):
+            if i == j:
+                continue
+            pair = reconcile_two_ledgers(
+                account_ledgers[src_name],
+                account_ledgers[dst_name],
+                max_day_gap=max_day_gap,
+            )
+            s = pair["summary"]
+            matched = int(s["matched_exact"])
+            splits = int(s["split_credit_candidates"])
+            if matched > 0 or splits > 0:
+                total_matched += matched
+                total_splits += splits
+                pair_reports.append({
+                    "from_account": src_name,
+                    "to_account": dst_name,
+                    "matched_exact": matched,
+                    "split_credit_candidates": splits,
+                    "items": [
+                        it for it in pair["reconciliation_items"]
+                        if it["match_status"] != "UNCREDITED_OUTFLOW"
+                    ],
+                })
+
+    return {
+        "accounts_evaluated": names,
+        "directed_pairs_with_matches": len(pair_reports),
+        "total_interbank_exact_matches": total_matched,
+        "total_interbank_split_matches": total_splits,
+        "total_uncredited_candidates": total_uncredited,
+        "pair_matches": pair_reports,
+    }

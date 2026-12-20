@@ -4,3 +4,4 @@ evidence/*
 !evidence/.gitkeep
 .pytest_cache/
 .venv/
+corpus/
