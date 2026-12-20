@@ -43,10 +43,15 @@ def run_forensic_audit(
     )
 
     from iffie.integrity_scorer import compute_statement_integrity
+    from iffie.layout_fingerprinter import record_extraction_anomalies, register_layout_fingerprint
     integrity = compute_statement_integrity(profile, records)
+    layout_fp = register_layout_fingerprint(profile, records, source_bank=source_bank)
+    queued_anomalies = record_extraction_anomalies(profile, records)
     generated_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     bundle: dict[str, object] = {
         "statement_integrity": integrity,
+        "layout_fingerprint": layout_fp,
+        "extraction_anomalies_queued": queued_anomalies,
         "generated_utc": generated_utc,
         "document_profile": {
             "source_file": profile.source_file,

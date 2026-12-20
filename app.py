@@ -157,8 +157,9 @@ with tab_audit:
         risk = st.session_state.get("iffie_risk", {})
 
         integ = bundle.get("statement_integrity", {})
+        lfp = bundle.get("layout_fingerprint", {})
         st.success(
-            f"Detected `{prof['doc_class']}` via `{prof['extraction_route']}` | "
+            f"Detected `{prof['doc_class']}` (`{lfp.get('layout_label', 'Layout v1')}`, sig `{lfp.get('layout_signature', '')}`) | "
             f"SHA-256: `{prof['source_sha256']}` | "
             f"Statement Integrity: **{integ.get('integrity_score_pct', 0)}%** (`{integ.get('integrity_verdict', '')}`)"
         )
@@ -387,3 +388,23 @@ with tab_ledger:
             for e in reversed(entries)
         ]
         st.dataframe(pd.DataFrame(display_rows), width="stretch")
+
+    st.divider()
+    st.subheader("Learned Institution Layout Fingerprints & Extraction Failure Queue")
+    fp_path = Path("rules/layout_fingerprints.json")
+    fq_path = Path("rules/extraction_failure_queue.json")
+    fp_items = json.loads(fp_path.read_text(encoding="utf-8")) if fp_path.exists() else []
+    fq_items = json.loads(fq_path.read_text(encoding="utf-8")) if fq_path.exists() else []
+    c_fp, c_fq = st.columns(2)
+    with c_fp:
+        st.caption("Discovered Statement Layout Versions")
+        if fp_items:
+            st.dataframe(pd.DataFrame(fp_items), width="stretch")
+        else:
+            st.info("No layout fingerprints recorded yet.")
+    with c_fq:
+        st.caption("Self-Learning Extraction Failure Queue (PENDING Review)")
+        if fq_items:
+            st.dataframe(pd.DataFrame(fq_items), width="stretch")
+        else:
+            st.info("No extraction anomalies queued.")
