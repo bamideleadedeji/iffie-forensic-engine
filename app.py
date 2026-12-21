@@ -485,6 +485,54 @@ with tab_ledger:
         else:
             st.info("No extraction anomalies queued.")
 
+    st.divider()
+    st.subheader("Document Invariance & 5-Phase Empirical Corpus Scorecard (v2.1.0)")
+    st.caption(
+        "Verify that financial meaning (CTL semantic hash) stays invariant across presentation formats, "
+        "and evaluate real statements in corpus/ across all 5 validation phases."
+    )
+    inv_col1, inv_col2 = st.columns(2)
+    with inv_col1:
+        inv_file = st.file_uploader(
+            "Test Statement for 4-Format CTL Invariance",
+            type=["csv", "tsv", "xlsx", "xls", "pdf", "png", "jpg", "jpeg", "tif", "tiff", "txt"],
+            key="inv_test_file",
+        )
+        if inv_file is not None and st.button("Run Document Invariance Test"):
+            try:
+                from iffie.invariance_tester import run_document_invariance_suite
+                with tempfile.TemporaryDirectory() as tmp_i:
+                    ifp = Path(tmp_i) / inv_file.name
+                    ifp.write_bytes(inv_file.getvalue())
+                    st.session_state["iffie_inv_res"] = run_document_invariance_suite(ifp)
+            except Exception as exc:
+                st.error(f"Invariance test halted: {exc}")
+        if "iffie_inv_res" in st.session_state:
+            ires = st.session_state["iffie_inv_res"]
+            st.success(
+                f"Invariance Rate: **{ires['invariance_match_rate_pct']}%** "
+                f"({ires['variants_matched']}/{ires['variants_tested']} variants matched semantic CTL hash)"
+            )
+            st.dataframe(pd.DataFrame(ires["variants"]), width="stretch")
+
+    with inv_col2:
+        if st.button("Run 5-Phase Corpus Benchmark (corpus/)"):
+            try:
+                from iffie.benchmark import evaluate_real_statement_corpus
+                st.session_state["iffie_bench_res"] = evaluate_real_statement_corpus(release_tag="v2.1.0")
+            except Exception as exc:
+                st.error(f"Corpus benchmark halted: {exc}")
+        if "iffie_bench_res" in st.session_state:
+            bres = st.session_state["iffie_bench_res"]
+            if bres.get("statements_evaluated", 0) == 0:
+                st.info(bres.get("message", "No real statements found in corpus/."))
+            else:
+                st.success(
+                    f"Evaluated **{bres['statements_evaluated']}** real statement(s) | "
+                    f"Status: `{bres['regression_status']}`"
+                )
+                st.json(bres["five_phase_validation_scorecard"])
+
 with tab_case:
     st.subheader("Institutional Case Investigation Workspace & Chronological Replay")
     st.caption(
