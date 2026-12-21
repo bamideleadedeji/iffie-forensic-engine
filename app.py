@@ -32,11 +32,12 @@ st.caption(
     "SHA-256 Evidence Preservation | Approval-Gated CBN Rule Validation"
 )
 
-tab_audit, tab_rules, tab_cross, tab_ledger = st.tabs([
+tab_audit, tab_rules, tab_cross, tab_ledger, tab_case = st.tabs([
     "1. Statement Forensic Audit",
     "2. CBN & Statutory Rule Queue",
-    "3. Cross-Statement Reconciliation",
+    "3. Multi-Bank Reconciliation",
     "4. Immutable Audit Chain",
+    "5. Case Investigation Workspace",
 ])
 
 with tab_audit:
@@ -369,6 +370,42 @@ with tab_cross:
         if cout["reconciliation_items"]:
             st.dataframe(pd.DataFrame(cout["reconciliation_items"]), width="stretch")
 
+    st.divider()
+    st.subheader("Simultaneous Multi-Bank Intelligence (3+ Institutions)")
+    st.caption("Upload 3 or more bank/wallet statements simultaneously to correlate inter-bank movements and split transfers.")
+    mb_files = st.file_uploader(
+        "Upload 3+ Bank / Wallet Statements",
+        type=["csv", "tsv", "xlsx", "xls", "pdf", "png", "jpg", "jpeg", "tif", "tiff", "txt"],
+        accept_multiple_files=True,
+        key="multi_bank_files",
+    )
+    if st.button("Run Simultaneous Multi-Bank Reconciliation"):
+        if len(mb_files) < 2:
+            st.warning("Upload at least 2 (ideally 3+) statements across institutions.")
+        else:
+            try:
+                from iffie.cross_reconciler import reconcile_multi_bank_statements
+                with tempfile.TemporaryDirectory() as tmp_mb:
+                    mb_root = Path(tmp_mb)
+                    ledgers = {}
+                    for mf in mb_files:
+                        mfp = mb_root / mf.name
+                        mfp.write_bytes(mf.getvalue())
+                        _, mrecs = ingest_document_to_ctl(mfp, source_bank=mf.name)
+                        ledgers[mf.name] = mrecs
+                    st.session_state["iffie_multibank"] = reconcile_multi_bank_statements(ledgers)
+            except Exception as exc:
+                st.error(f"Multi-bank reconciliation halted: {exc}")
+
+    if "iffie_multibank" in st.session_state:
+        mb_out = st.session_state["iffie_multibank"]
+        m1, m2, m3 = st.columns(3)
+        m1.metric("Accounts Evaluated", len(mb_out["accounts_evaluated"]))
+        m2.metric("Inter-Bank Exact Matches", mb_out["total_interbank_exact_matches"])
+        m3.metric("Inter-Bank Split Matches", mb_out["total_interbank_split_matches"])
+        if mb_out["pair_matches"]:
+            st.dataframe(pd.DataFrame(mb_out["pair_matches"]), width="stretch")
+
 with tab_ledger:
     st.subheader("Immutable SHA-256 Hash-Chained Audit Ledger")
     st.caption(
@@ -427,3 +464,88 @@ with tab_ledger:
             st.dataframe(pd.DataFrame(fq_items), width="stretch")
         else:
             st.info("No extraction anomalies queued.")
+
+with tab_case:
+    st.subheader("Institutional Case Investigation Workspace & Chronological Replay")
+    st.caption(
+        "Bind client accounts, evidence SHA-256 digests, investigator notes, and chronological replay milestones "
+        "into a write-once sealed investigation snapshot."
+    )
+    from iffie.case_manager import open_or_update_case_workspace, seal_investigation_case
+
+    c1, c2, c3 = st.columns(3)
+    with c1:
+        case_id = st.text_input("Case ID", placeholder="CASE-2026-001")
+        cust_name = st.text_input("Client / Entity Name", placeholder="CLIENT_ENTITY_A")
+    with c2:
+        inv_name = st.text_input("Lead Investigator", value="LEAD_FORENSIC_AUDITOR")
+        acct_lbl = st.text_input("Account / Bank Label", placeholder="GTBANK-001")
+    with c3:
+        default_sha = st.session_state.get("iffie_bundle", {}).get("document_profile", {}).get("source_sha256", "")
+        ev_sha = st.text_input("Evidence SHA-256 Digest", value=default_sha)
+        milestone = st.text_input("Chronological Event Milestone", placeholder="CTL verified and CBN rules evaluated")
+    inv_note = st.text_area("Investigator Observation / Hypothesis Note", height=90)
+
+    b_open, b_seal = st.columns(2)
+    with b_open:
+        if st.button("Record Milestone in Case Workspace", type="primary"):
+            if not case_id.strip() or not cust_name.strip():
+                st.error("Case ID and Client / Entity Name are required.")
+            else:
+                try:
+                    ws = open_or_update_case_workspace(
+                        case_id=case_id.strip(),
+                        customer_name=cust_name.strip(),
+                        investigator=inv_name.strip() or "LEAD_AUDITOR",
+                        account_label=acct_lbl,
+                        evidence_sha256=ev_sha,
+                        milestone_event=milestone,
+                        investigator_note=inv_note,
+                    )
+                    st.session_state["iffie_case_ws"] = ws
+                    st.success(f"Updated Case Workspace `{case_id.strip()}` ({len(ws['chronological_timeline'])} events).")
+                except Exception as exc:
+                    st.error(str(exc))
+
+    with b_seal:
+        if st.button("Seal Write-Once Investigation Snapshot"):
+            if not case_id.strip() or not cust_name.strip():
+                st.error("Case ID and Client / Entity Name are required to seal.")
+            else:
+                try:
+                    with tempfile.TemporaryDirectory() as tmp_s:
+                        rep_stub = Path(tmp_s) / f"{case_id.strip()}_report.json"
+                        if "iffie_json_bytes" in st.session_state:
+                            rep_stub.write_bytes(st.session_state["iffie_json_bytes"])
+                        else:
+                            rep_stub.write_text(json.dumps(st.session_state.get("iffie_case_ws", {}), indent=2), encoding="utf-8")
+                        snap = seal_investigation_case(
+                            case_id=case_id.strip(),
+                            customer_name=cust_name.strip(),
+                            investigator=inv_name.strip() or "LEAD_AUDITOR",
+                            accounts_covered=[acct_lbl.strip()] if acct_lbl.strip() else [],
+                            evidence_sha256_list=[ev_sha.strip()] if ev_sha.strip() else [],
+                            final_report_path=rep_stub,
+                            investigator_notes=inv_note.strip(),
+                        )
+                        st.session_state["iffie_case_snap"] = snap
+                        st.success(f"Case `{case_id.strip()}` sealed permanently | Seal SHA-256: `{snap['snapshot_seal_sha256']}`")
+                except Exception as exc:
+                    st.error(str(exc))
+
+    if "iffie_case_ws" in st.session_state:
+        ws = st.session_state["iffie_case_ws"]
+        st.subheader("Chronological Investigation Replay Timeline")
+        st.dataframe(pd.DataFrame(ws["chronological_timeline"]), width="stretch")
+        if ws.get("investigator_notes"):
+            st.subheader("Investigator Notes")
+            st.dataframe(pd.DataFrame(ws["investigator_notes"]), width="stretch")
+
+    if "iffie_case_snap" in st.session_state:
+        snap = st.session_state["iffie_case_snap"]
+        st.download_button(
+            "Download Sealed Case Snapshot (.json)",
+            data=json.dumps(snap, indent=2).encode("utf-8"),
+            file_name=f"case_{snap['case_id']}_snapshot.json",
+            mime="application/json",
+        )

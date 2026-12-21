@@ -50,5 +50,34 @@ class TestCaseAndMultiBank(unittest.TestCase):
                     vault_dir=t,
                 )
 
+
+    def test_case_workspace_chronological_replay_flows_into_sealed_snapshot(self) -> None:
+        from iffie.case_manager import open_or_update_case_workspace
+        with tempfile.TemporaryDirectory() as tmp:
+            t = Path(tmp)
+            rep = t / "report.json"
+            rep.write_text("{}", encoding="utf-8")
+            open_or_update_case_workspace(
+                case_id="CASE-2026-002",
+                customer_name="CLIENT_B",
+                investigator="AUDITOR_1",
+                account_label="UBA-001",
+                evidence_sha256="b" * 64,
+                milestone_event="CTL_CREATED",
+                investigator_note="Initial review completed.",
+                vault_dir=t,
+            )
+            snap = seal_investigation_case(
+                case_id="CASE-2026-002",
+                customer_name="CLIENT_B",
+                investigator="AUDITOR_1",
+                accounts_covered=[],
+                evidence_sha256_list=[],
+                final_report_path=rep,
+                vault_dir=t,
+            )
+            self.assertIn("UBA-001", snap["accounts_covered"])
+            self.assertEqual(len(snap["chronological_timeline"]), 3)
+
 if __name__ == "__main__":
     unittest.main()
