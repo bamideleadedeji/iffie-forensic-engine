@@ -194,8 +194,8 @@ def _parse_column_major_ocr_page(
     val_dates = standalone_dates[n_tx:]
 
     dec_tokens = [ln for ln in clean_lines if BARE_DEC_RE.fullmatch(ln)]
-    if len(dec_tokens) >= n_tx * 3 + 4:
-        dec_tokens = dec_tokens[4:]
+    if len(dec_tokens) > n_tx * 3:
+        dec_tokens = dec_tokens[-(n_tx * 3):]
     if len(dec_tokens) < n_tx * 3:
         return []
 
@@ -326,7 +326,7 @@ def _reconstruct_from_text_lines(
         else:
             bare_decs = [v for v in (_to_dec(x) for x in BARE_DEC_RE.findall(joined)) if v is not None]
             if len(bare_decs) >= 3:
-                a, b, c = bare_decs[0], bare_decs[1], bare_decs[2]
+                a, b, c = bare_decs[-3], bare_decs[-2], bare_decs[-1]
                 dr, cr, bal, learned_order, arith_rule = resolve_triplet_with_balance_arithmetic(
                     a, b, c, prev_bal, learned_order=learned_order
                 )
