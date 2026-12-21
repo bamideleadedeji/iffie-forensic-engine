@@ -364,6 +364,87 @@ def _reconstruct_from_text_lines(
         )
     return out
 
+def _reconstruct_from_rows(
+    raw_rows: list[list[str]],
+    profile: DocumentProfile,
+    doc_tier: str,
+    source_bank: str = "UNSPECIFIED",
+) -> list[CanonicalRecord]:
+    non_empty = [(idx, r) for idx, r in enumerate(raw_rows, start=1) if any(str(c).strip() for c in r)]
+    if not non_empty:
+        return []
+
+    hdr_pos, hdr_cells = max(
+        non_empty[:30],
+        key=lambda pair: len(infer_semantic_columns([str(x) for x in pair[1]])),
+    )
+    headers = [str(c).strip() for c in hdr_cells]
+    raw_col_map = infer_semantic_columns(headers)
+    val_col = next((h for h in headers if "value" in h.lower() and "date" in h.lower()), None)
+
+    dict_rows: list[tuple[int, dict[str, str]]] = []
+    for line_no, cells in non_empty:
+        if line_no <= hdr_pos:
+            continue
+        padded = [str(c).strip() for c in cells] + [""] * max(0, len(headers) - len(cells))
+        dict_rows.append((line_no, dict(zip(headers, padded))))
+
+    col_map = verify_debit_credit_orientation([r for _, r in dict_rows], raw_col_map)
+    swapped = col_map.get("debit") != raw_col_map.get("debit")
+
+    out: list[CanonicalRecord] = []
+    prev_bal: Decimal | None = None
+
+    for line_no, r in dict_rows:
+        dt_val = r.get(col_map["date"], "") if "date" in col_map else ""
+        val_dt = (r.get(val_col, "") or None) if val_col else None
+        desc_val = (
+            r.get(col_map["description"], "")
+            if "description" in col_map
+            else " | ".join(v for v in r.values() if v)
+        )
+        dt_match = DATE_RE.search(desc_val)
+        if not dt_val and not dt_match:
+            continue
+        dr_d = _to_dec(r.get(col_map["debit"])) if "debit" in col_map else None
+        cr_d = _to_dec(r.get(col_map["credit"])) if "credit" in col_map else None
+        bal = _to_dec(r.get(col_map["balance"])) if "balance" in col_map else None
+        dr_val = dr_d if dr_d is not None else Decimal("0.00")
+        cr_val = cr_d if cr_d is not None else Decimal("0.00")
+        ref_val = (r.get(col_map["reference"]) or None) if "reference" in col_map else None
+        status = _check_balance(prev_bal, dr_val, cr_val, bal)
+        if bal is not None:
+            prev_bal = bal
+
+        rules_used = [f"HEADER_ROW:{hdr_pos}", "SEMANTIC_COLUMN_MAP"]
+        if swapped:
+            rules_used.append("BALANCE_VERIFIED_DR_CR_SWAP")
+
+        out.append(
+            CanonicalRecord(
+                tx_date_raw=dt_val or dt_match.group("dt"),
+                value_date_raw=val_dt,
+                description=desc_val,
+                debit_ngn=f"{dr_val:.2f}",
+                credit_ngn=f"{cr_val:.2f}",
+                running_balance_ngn=f"{bal:.2f}" if bal is not None else None,
+                reference=ref_val,
+                channel=infer_channel(desc_val),
+                source_bank=source_bank,
+                source_file=profile.source_file,
+                source_sha256=profile.source_sha256,
+                doc_tier=doc_tier,
+                extraction_strategy=profile.extraction_route,
+                extraction_rules_applied=tuple(rules_used),
+                ocr_confidence=None,
+                page_no=1,
+                line_span=f"{line_no}-{line_no}",
+                raw_text=" | ".join(r.values()),
+                balance_check=status,
+            )
+        )
+    return out
+
 def ingest_document_to_ctl(
     path: str | Path,
     source_bank: str = "UNSPECIFIED",
