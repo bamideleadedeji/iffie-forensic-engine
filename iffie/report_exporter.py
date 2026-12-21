@@ -127,7 +127,8 @@ def run_forensic_audit(
             "cbn_excess_charge_candidates": excess_cbn,
             "cbn_unverified_pending_rule": unverified_cbn,
         },
-        "canonical_transaction_ledger": _enrich_ctl_records_with_findings(records, all_findings),
+        "canonical_transaction_ledger": (enriched_ctl := _enrich_ctl_records_with_findings(records, all_findings)),
+        "confidence_analytics": __import__("iffie.kpi_analytics", fromlist=["compute_confidence_distribution"]).compute_confidence_distribution(enriched_ctl),
         "forensic_findings": [f.to_dict() for f in all_findings],
     }
 

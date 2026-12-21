@@ -199,6 +199,16 @@ with tab_audit:
         with dl4:
             st.download_button("Download Markdown Report", data=st.session_state["iffie_md_bytes"], file_name=st.session_state["iffie_md_name"], mime="text/markdown")
 
+        conf = bundle.get("confidence_analytics", {})
+        if conf:
+            with st.expander("View Empirical Quality & Confidence Distribution (OCR / Parser / Balance / Rule Coverage)"):
+                q1, q2, q3, q4, q5 = st.columns(5)
+                q1.metric("OCR Measured", f"{conf.get('ocr_measured_pct', 0)}%")
+                q2.metric("Parser Completeness", f"{conf.get('parser_completeness_pct', 0)}%")
+                q3.metric("Balance Verification", f"{conf.get('balance_verification_pct', 0)}%")
+                q4.metric("Rule Coverage", f"{conf.get('rule_coverage_pct', 0)}%")
+                q5.metric("Overall Quality", f"{conf.get('overall_empirical_quality_pct', 0)}%")
+
         st.subheader("Forensic Findings & Verbatim Evidence")
         if bundle["forensic_findings"]:
             st.dataframe(pd.DataFrame(bundle["forensic_findings"]), width="stretch")
@@ -407,6 +417,16 @@ with tab_cross:
             st.dataframe(pd.DataFrame(mb_out["pair_matches"]), width="stretch")
 
 with tab_ledger:
+    st.subheader("Institutional Operational KPI Dashboard")
+    from iffie.kpi_analytics import compute_institutional_kpis
+    kpis = compute_institutional_kpis("evidence")
+    kp1, kp2, kp3, kp4 = st.columns(4)
+    kp1.metric("Statements Audited", kpis["statements_processed"])
+    kp2.metric("CTL Rows Processed", kpis["total_ctl_transactions_audited"])
+    kp3.metric("Confirmed CBN Overcharges", kpis["confirmed_cbn_excess_charges"])
+    kp4.metric("Sealed Case Snapshots", kpis["sealed_investigation_cases"])
+
+    st.divider()
     st.subheader("Immutable SHA-256 Hash-Chained Audit Ledger")
     st.caption(
         "Every forensic audit and CBN rule governance decision is linked via cryptographic SHA-256 digests "
