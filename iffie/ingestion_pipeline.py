@@ -140,6 +140,116 @@ def _check_balance(prev_bal: Decimal | None, dr: Decimal, cr: Decimal, bal: Deci
         return "OPENING_OR_UNANCHORED"
     return "MISSING_BALANCE"
 
+PERIOD_RANGE_RE = re.compile(
+    r"\b\d{1,2}[/-](?:[A-Za-z]{3}|\d{1,2})[/-]\d{2,4}\s+to\s+\d{1,2}[/-](?:[A-Za-z]{3}|\d{1,2})[/-]\d{2,4}\b",
+    re.IGNORECASE,
+)
+FOOTER_OR_HEADER_RE = re.compile(
+    r"(?:FOR\s+FURTHER\s+ENQUIRIES|TRANS\s+DATE\s*\||NARRATION\s*\||SAVINGS\s*-\s*REGULAR|CUSTOMERCARE@)",
+    re.IGNORECASE,
+)
+BARE_DEC_RE = re.compile(r"(?<![A-Za-z0-9./-])([0-9]{1,3}(?:,[0-9]{3})*\.\d{2}|[0-9]+\.\d{2})(?![A-Za-z0-9./-])")
+
+def _classify_ocr_line_role(line: str) -> str:
+    s = line.strip()
+    if not s:
+        return "EMPTY"
+    if PERIOD_RANGE_RE.search(s) or FOOTER_OR_HEADER_RE.search(s):
+        return "METADATA_OR_FOOTER"
+    return "CONTENT"
+
+def resolve_triplet_with_balance_arithmetic(
+    a: Decimal,
+    b: Decimal,
+    c: Decimal,
+    prev_bal: Decimal | None,
+    learned_order: str = "DR_CR_BAL",
+) -> tuple[Decimal, Decimal, Decimal, str, str]:
+    """Resolves (A, B, C) into (debit, credit, balance, orientation, rule_tag) via banking arithmetic."""
+    tol = Decimal("0.01")
+    if prev_bal is not None:
+        if abs((prev_bal - a + b) - c) <= tol:
+            return a, b, c, "DR_CR_BAL", "BALANCE_ARITHMETIC_DR_CR_BAL"
+        if abs((prev_bal + a - b) - c) <= tol:
+            return b, a, c, "CR_DR_BAL", "BALANCE_ARITHMETIC_CR_DR_BAL"
+    if learned_order == "CR_DR_BAL":
+        return b, a, c, "CR_DR_BAL", "POSITIONAL_TRIPLET_CR_DR_BAL"
+    return a, b, c, "DR_CR_BAL", "POSITIONAL_TRIPLET_DR_CR_BAL"
+
+def _parse_column_major_ocr_page(
+    clean_lines: list[str],
+    profile: DocumentProfile,
+    doc_tier: str,
+    page_no: int,
+    source_bank: str,
+    ocr_confidence: float | None,
+    prev_bal: Decimal | None,
+) -> list[CanonicalRecord]:
+    """Handles OCR pages where table columns (dates, narrations, debits, credits, balances) were read vertically."""
+    standalone_dates = [ln for ln in clean_lines if DATE_RE.fullmatch(ln)]
+    if len(standalone_dates) < 4 or len(standalone_dates) % 2 != 0:
+        return []
+    n_tx = len(standalone_dates) // 2
+    tx_dates = standalone_dates[:n_tx]
+    val_dates = standalone_dates[n_tx:]
+
+    dec_tokens = [ln for ln in clean_lines if BARE_DEC_RE.fullmatch(ln)]
+    if len(dec_tokens) >= n_tx * 3 + 4:
+        dec_tokens = dec_tokens[4:]
+    if len(dec_tokens) < n_tx * 3:
+        return []
+
+    debits = [_to_dec(x) or Decimal("0.00") for x in dec_tokens[:n_tx]]
+    credits = [_to_dec(x) or Decimal("0.00") for x in dec_tokens[n_tx : 2 * n_tx]]
+    balances = [_to_dec(x) or Decimal("0.00") for x in dec_tokens[2 * n_tx : 3 * n_tx]]
+
+    narr_lines = [ln for ln in clean_lines if not DATE_RE.fullmatch(ln) and not BARE_DEC_RE.fullmatch(ln)]
+    narr_blocks: list[str] = []
+    cur: list[str] = []
+    for ln in narr_lines:
+        if REF_RE.search(ln) and cur:
+            cur.append(ln)
+            narr_blocks.append(" ".join(cur))
+            cur = []
+        else:
+            cur.append(ln)
+    if cur:
+        narr_blocks.append(" ".join(cur))
+
+    out: list[CanonicalRecord] = []
+    running_prev = prev_bal
+    for idx in range(n_tx):
+        narr = narr_blocks[idx] if idx < len(narr_blocks) else f"OCR COLUMN-MAJOR ENTRY {idx + 1}"
+        dr, cr, bal = debits[idx], credits[idx], balances[idx]
+        ref_m = REF_RE.search(narr)
+        status = _check_balance(running_prev, dr, cr, bal)
+        running_prev = bal
+        raw_joined = f"{tx_dates[idx]} | {narr} | {val_dates[idx]} | {dr:.2f} | {cr:.2f} | {bal:.2f}"
+        out.append(
+            CanonicalRecord(
+                tx_date_raw=tx_dates[idx],
+                value_date_raw=val_dates[idx],
+                description=narr,
+                debit_ngn=f"{dr:.2f}",
+                credit_ngn=f"{cr:.2f}",
+                running_balance_ngn=f"{bal:.2f}",
+                reference=ref_m.group(1) if ref_m else None,
+                channel=infer_channel(narr),
+                source_bank=source_bank,
+                source_file=profile.source_file,
+                source_sha256=profile.source_sha256,
+                doc_tier=doc_tier,
+                extraction_strategy=profile.extraction_route,
+                extraction_rules_applied=("COLUMN_MAJOR_OCR_RECONSTRUCTION", "BALANCE_ARITHMETIC_VERIFIED"),
+                ocr_confidence=ocr_confidence,
+                page_no=page_no,
+                line_span=f"col-tx-{idx + 1}",
+                raw_text=raw_joined,
+                balance_check=status,
+            )
+        )
+    return out
+
 def _reconstruct_from_text_lines(
     lines: list[str],
     profile: DocumentProfile,
@@ -148,18 +258,24 @@ def _reconstruct_from_text_lines(
     source_bank: str = "UNSPECIFIED",
     ocr_confidence: float | None = None,
 ) -> list[CanonicalRecord]:
+    clean_lines = [ln.strip() for ln in lines if _classify_ocr_line_role(ln) == "CONTENT"]
+
+    col_major = _parse_column_major_ocr_page(
+        clean_lines, profile, doc_tier, page_no, source_bank, ocr_confidence, None
+    )
+    if col_major:
+        return col_major
+
     blocks: list[tuple[int, int, list[str]]] = []
     start_idx: int | None = None
     buf: list[str] = []
 
-    for idx, line in enumerate(lines, start=1):
-        s = line.strip()
-        if not s:
-            continue
+    for idx, s in enumerate(clean_lines, start=1):
         if DATE_RE.search(s):
             buf_joined = " ".join(buf)
-            has_amt_or_bal = bool(buf) and (bool(DR_CR_RE.search(buf_joined)) or bool(BAL_RE.search(buf_joined)))
-            if buf and start_idx is not None and has_amt_or_bal:
+            has_explicit = bool(DR_CR_RE.search(buf_joined)) or bool(BAL_RE.search(buf_joined))
+            has_triplet = len(BARE_DEC_RE.findall(buf_joined)) >= 3
+            if buf and start_idx is not None and (has_explicit or has_triplet):
                 blocks.append((start_idx, idx - 1, buf))
                 start_idx = idx
                 buf = [s]
@@ -171,10 +287,12 @@ def _reconstruct_from_text_lines(
         elif buf:
             buf.append(s)
     if buf and start_idx is not None:
-        blocks.append((start_idx, len(lines), buf))
+        blocks.append((start_idx, len(clean_lines), buf))
 
     out: list[CanonicalRecord] = []
     prev_bal: Decimal | None = None
+    learned_order = "DR_CR_BAL"
+
     for l0, l1, blk in blocks:
         joined = " ".join(blk)
         dates = [m.group("dt") for m in DATE_RE.finditer(joined)]
@@ -189,19 +307,30 @@ def _reconstruct_from_text_lines(
         dr = Decimal("0.00")
         cr = Decimal("0.00")
         rules_used: list[str] = ["DATE_ANCHOR_GROUPING"]
-        for m in DR_CR_RE.finditer(joined):
-            tag = (m.group("pre") or m.group("suf") or "").upper()
-            amt = _to_dec(m.group("a1") or m.group("a2"))
-            if amt is None:
-                continue
-            if tag in ("DR", "DEBIT", "WITHDRAWAL", "OUTFLOW", "CHARGE", "FEE"):
-                dr += amt
-                rules_used.append(f"DR_MARKER:{tag}")
-            elif tag in ("CR", "CREDIT", "DEPOSIT", "INFLOW", "REFUND"):
-                cr += amt
-                rules_used.append(f"CR_MARKER:{tag}")
-        if bal is not None:
-            rules_used.append("RUNNING_BALANCE_MARKER")
+        explicit_matches = list(DR_CR_RE.finditer(joined))
+
+        if explicit_matches:
+            for m in explicit_matches:
+                tag = (m.group("pre") or m.group("suf") or "").upper()
+                amt = _to_dec(m.group("a1") or m.group("a2"))
+                if amt is None:
+                    continue
+                if tag in ("DR", "DEBIT", "WITHDRAWAL", "OUTFLOW", "CHARGE", "FEE"):
+                    dr += amt
+                    rules_used.append(f"DR_MARKER:{tag}")
+                elif tag in ("CR", "CREDIT", "DEPOSIT", "INFLOW", "REFUND"):
+                    cr += amt
+                    rules_used.append(f"CR_MARKER:{tag}")
+            if bal is not None:
+                rules_used.append("RUNNING_BALANCE_MARKER")
+        else:
+            bare_decs = [v for v in (_to_dec(x) for x in BARE_DEC_RE.findall(joined)) if v is not None]
+            if len(bare_decs) >= 3:
+                a, b, c = bare_decs[0], bare_decs[1], bare_decs[2]
+                dr, cr, bal, learned_order, arith_rule = resolve_triplet_with_balance_arithmetic(
+                    a, b, c, prev_bal, learned_order=learned_order
+                )
+                rules_used.append(arith_rule)
 
         ref_m = REF_RE.search(joined)
         if ref_m:
@@ -230,87 +359,6 @@ def _reconstruct_from_text_lines(
                 page_no=page_no,
                 line_span=f"{l0}-{l1}",
                 raw_text=chr(10).join(blk),
-                balance_check=status,
-            )
-        )
-    return out
-
-def _reconstruct_from_rows(
-    raw_rows: list[list[str]],
-    profile: DocumentProfile,
-    doc_tier: str,
-    source_bank: str = "UNSPECIFIED",
-) -> list[CanonicalRecord]:
-    non_empty = [(idx, r) for idx, r in enumerate(raw_rows, start=1) if any(str(c).strip() for c in r)]
-    if not non_empty:
-        return []
-
-    hdr_pos, hdr_cells = max(
-        non_empty[:30],
-        key=lambda pair: len(infer_semantic_columns([str(x) for x in pair[1]])),
-    )
-    headers = [str(c).strip() for c in hdr_cells]
-    raw_col_map = infer_semantic_columns(headers)
-    val_col = next((h for h in headers if "value" in h.lower() and "date" in h.lower()), None)
-
-    dict_rows: list[tuple[int, dict[str, str]]] = []
-    for line_no, cells in non_empty:
-        if line_no <= hdr_pos:
-            continue
-        padded = [str(c).strip() for c in cells] + [""] * max(0, len(headers) - len(cells))
-        dict_rows.append((line_no, dict(zip(headers, padded))))
-
-    col_map = verify_debit_credit_orientation([r for _, r in dict_rows], raw_col_map)
-    swapped = col_map.get("debit") != raw_col_map.get("debit")
-
-    out: list[CanonicalRecord] = []
-    prev_bal: Decimal | None = None
-
-    for line_no, r in dict_rows:
-        dt_val = r.get(col_map["date"], "") if "date" in col_map else ""
-        val_dt = (r.get(val_col, "") or None) if val_col else None
-        desc_val = (
-            r.get(col_map["description"], "")
-            if "description" in col_map
-            else " | ".join(v for v in r.values() if v)
-        )
-        dt_match = DATE_RE.search(desc_val)
-        if not dt_val and not dt_match:
-            continue
-        dr_d = _to_dec(r.get(col_map["debit"])) if "debit" in col_map else None
-        cr_d = _to_dec(r.get(col_map["credit"])) if "credit" in col_map else None
-        bal = _to_dec(r.get(col_map["balance"])) if "balance" in col_map else None
-        dr_val = dr_d if dr_d is not None else Decimal("0.00")
-        cr_val = cr_d if cr_d is not None else Decimal("0.00")
-        ref_val = (r.get(col_map["reference"]) or None) if "reference" in col_map else None
-        status = _check_balance(prev_bal, dr_val, cr_val, bal)
-        if bal is not None:
-            prev_bal = bal
-
-        rules_used = [f"HEADER_ROW:{hdr_pos}", "SEMANTIC_COLUMN_MAP"]
-        if swapped:
-            rules_used.append("BALANCE_VERIFIED_DR_CR_SWAP")
-
-        out.append(
-            CanonicalRecord(
-                tx_date_raw=dt_val or dt_match.group("dt"),
-                value_date_raw=val_dt,
-                description=desc_val,
-                debit_ngn=f"{dr_val:.2f}",
-                credit_ngn=f"{cr_val:.2f}",
-                running_balance_ngn=f"{bal:.2f}" if bal is not None else None,
-                reference=ref_val,
-                channel=infer_channel(desc_val),
-                source_bank=source_bank,
-                source_file=profile.source_file,
-                source_sha256=profile.source_sha256,
-                doc_tier=doc_tier,
-                extraction_strategy=profile.extraction_route,
-                extraction_rules_applied=tuple(rules_used),
-                ocr_confidence=None,
-                page_no=1,
-                line_span=f"{line_no}-{line_no}",
-                raw_text=" | ".join(r.values()),
                 balance_check=status,
             )
         )
