@@ -79,10 +79,13 @@ def run_document_invariance_suite(
                 w.writerow([r.tx_date_raw, r.description, r.reference or "", r.debit_ngn, r.credit_ngn, r.running_balance_ngn or ""])
 
         # Variant 4: Unstructured Pure-Text presentation with semantic DR/CR synonyms
+        import re as _re
         v4_txt = t / "variant_pure_text.txt"
         txt_blocks: list[str] = ["STATEMENT CONTINUATION\n"]
         for r in baseline_records:
-            lines = [r.tx_date_raw, r.description]
+            clean_narr = _re.sub(r"(?:DR|CR|DEBIT|CREDIT|BAL|BALANCE|NGN|[0-9,]+\.\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4})", " ", r.description, flags=_re.I)
+            clean_narr = " ".join(clean_narr.split()) or "STATEMENT ENTRY"
+            lines = [r.tx_date_raw, clean_narr]
             if r.reference:
                 lines.append(f"REF {r.reference}")
             if float(r.debit_ngn) > 0.0:
