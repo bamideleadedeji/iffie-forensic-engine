@@ -157,10 +157,17 @@ def _reconstruct_from_text_lines(
         if not s:
             continue
         if DATE_RE.search(s):
-            if buf and start_idx is not None:
+            buf_joined = " ".join(buf)
+            has_amt_or_bal = bool(buf) and (bool(DR_CR_RE.search(buf_joined)) or bool(BAL_RE.search(buf_joined)))
+            if buf and start_idx is not None and has_amt_or_bal:
                 blocks.append((start_idx, idx - 1, buf))
-            start_idx = idx
-            buf = [s]
+                start_idx = idx
+                buf = [s]
+            elif not buf:
+                start_idx = idx
+                buf = [s]
+            else:
+                buf.append(s)
         elif buf:
             buf.append(s)
     if buf and start_idx is not None:
