@@ -1,16 +1,17 @@
-# IFFIE Forensic Platform
+# IFFIE Forensic Platform (Version 2.0.0)
 
-Bank-agnostic statement analysis with runtime classification, normalized ledger storage, cryptographic evidence tracking, and approval-gated regulatory checks.
+Institutional Financial Forensic Intelligence Engine: bank-agnostic statement intelligence, enriched Canonical Transaction Ledger (CTL v2), SHA-256 evidence preservation, approval-gated regulatory validation, multi-bank reconciliation, and sealed case investigations.
 
-## Release Status: Version 1.1 (v1.1.0) Complete
+## Release Progression
 
-- **Core Architecture (v1.0.0):** Dynamic ingestion across tabular files, searchable documents, OCR scans, and plain text without hardcoded templates or unapproved tariffs.
-- **Integrity & Timeline (v1.1.0):** Automated statement quality scoring, multi-month statement merging, cross-month continuity checks, and dormancy detection.
-- **Layout Learning & Regulatory Graph (v1.1.0):** Structural layout version tracking, engineer review queues, temporal circular supersession graphs, and step-by-step decision trees.
-- **Verification:** Validated with 25 unit tests and the baseline accuracy suite.
+- **v1.0.0 (Core Engine):** Dynamic classification across CSV, Excel, searchable PDF, OCR scans, and unstructured text with zero hardcoded bank templates or unapproved tariffs.
+- **v1.1.0 (Forensic Intelligence):** Statement Integrity Score, Multi-Month Continuous Timeline, Structural Layout Fingerprinting, Temporal Regulatory Knowledge Graph, and 7-step Explainable Decision Chains.
+- **v2.0.0 (Institutional Operating System):** Enriched CTL v2 (normalized category, evidence link ID, rule linkage, investigation status, anomaly flags), Case Investigation Workspace with Chronological Replay & Write-Once Sealed Snapshots, 3+ Bank Simultaneous Reconciliation, Confidence Analytics & Institutional KPI Dashboard, and Release-over-Release Empirical Corpus Benchmark (zero synthetic fixtures).
+- **Verification:** Validated by 34 automated unit tests and empirical real-statement corpus evaluation.
 
 ## Quick Start
 
     python -m unittest discover -s tests -v
-    python -m iffie.benchmark
+    python -m iffie.benchmark --init-corpus
+    python -m iffie.benchmark --release-tag v2.0.0
     python -m streamlit run app.py
