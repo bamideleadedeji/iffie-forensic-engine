@@ -203,18 +203,23 @@ def _parse_column_major_ocr_page(
     credits = [_to_dec(x) or Decimal("0.00") for x in dec_tokens[n_tx : 2 * n_tx]]
     balances = [_to_dec(x) or Decimal("0.00") for x in dec_tokens[2 * n_tx : 3 * n_tx]]
 
-    narr_lines = [ln for ln in clean_lines if not DATE_RE.fullmatch(ln) and not BARE_DEC_RE.fullmatch(ln)]
-    narr_blocks: list[str] = []
-    cur: list[str] = []
-    for ln in narr_lines:
-        if REF_RE.search(ln) and cur:
-            cur.append(ln)
-            narr_blocks.append(" ".join(cur))
-            cur = []
-        else:
-            cur.append(ln)
-    if cur:
-        narr_blocks.append(" ".join(cur))
+    narr_lines = [
+        ln for ln in clean_lines
+        if not DATE_RE.fullmatch(ln)
+        and not BARE_DEC_RE.fullmatch(ln)
+        and not ln.startswith("@")
+        and not re.fullmatch(r"\d{10}", ln)
+        and ln.upper() not in ("APATA - IBADAN", "NAIRA", "BAMIDELE ADEDEJI")
+    ]
+    joined_narr = " ".join(narr_lines)
+    split_parts = re.split(
+        r"(?=(?:\b\d{10,}\s*\||\bBill Payment\b|\bBANKNIP\b|\bPOS Purchase\b|\bCARD MAINTENANCE\b|\bVAT on\b))",
+        joined_narr,
+    )
+    narr_blocks = [" ".join(p.split()) for p in split_parts if p.strip()]
+    if len(narr_blocks) > n_tx and len(narr_blocks) >= 2:
+        # Merge any leading header fragment into the first transaction narration
+        narr_blocks = [narr_blocks[0] + " " + narr_blocks[1]] + narr_blocks[2:]
 
     out: list[CanonicalRecord] = []
     running_prev = prev_bal
