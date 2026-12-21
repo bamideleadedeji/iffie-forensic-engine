@@ -12,6 +12,49 @@ from iffie.forensic_reconciliation import ForensicFinding, check_balance_breaks
 from iffie.ingestion_pipeline import ingest_document_to_ctl
 from iffie.pattern_detector import detect_recurring_deductions
 
+def _enrich_ctl_records_with_findings(
+    records: list[object],
+    findings: list[object],
+) -> list[dict[str, object]]:
+    from dataclasses import replace
+    by_loc: dict[tuple[int, str, str], list[object]] = {}
+    for f in findings:
+        key = (int(getattr(f, "page_no")), str(getattr(f, "line_span")), str(getattr(f, "raw_text")))
+        by_loc.setdefault(key, []).append(f)
+
+    enriched_dicts: list[dict[str, object]] = []
+    for r in records:
+        key = (int(getattr(r, "page_no")), str(getattr(r, "line_span")), str(getattr(r, "raw_text")))
+        matched = by_loc.get(key, [])
+        flags: list[str] = []
+        if str(getattr(r, "balance_check", "")).startswith("MISMATCH"):
+            flags.append("BALANCE_MISMATCH")
+        rule_id = "UNASSIGNED"
+        status = "VERIFIED_COMPLIANT" if float(getattr(r, "debit_ngn", "0")) == 0.0 else "UNREVIEWED"
+
+        for f in matched:
+            ft = str(getattr(f, "finding_type"))
+            vs = str(getattr(f, "verification_status"))
+            rc = str(getattr(f, "rule_citation"))
+            flags.append(ft)
+            if rc and rc not in ("NONE", "NONE_APPROVED_FOR_DATE", "NO_CATEGORY_OR_TIER_MATCH"):
+                rule_id = rc.split(" ")[0]
+            if ft in ("EXCESS_CHARGE_CANDIDATE", "STATUTORY_LEVY_OVERCHARGE"):
+                status = "EXCESS_CHARGE_FLAGGED"
+            elif ft in ("BALANCE_BREAK", "DUPLICATE_DEBIT_CANDIDATE", "RECURRING_DEDUCTION_PATTERN") and status != "EXCESS_CHARGE_FLAGGED":
+                status = "ANOMALY_FLAGGED"
+            elif vs.startswith("UNVERIFIED") and status == "UNREVIEWED":
+                status = "UNVERIFIED_RULE"
+
+        updated = replace(
+            r,
+            applicable_rule_id=rule_id,
+            investigation_status=status,
+            anomaly_flags=tuple(dict.fromkeys(flags)),
+        )
+        enriched_dicts.append(updated.to_dict())
+    return enriched_dicts
+
 def run_forensic_audit(
     statement_path: str | Path,
     registry_path: str | Path = r"rules\cbn_rules_registry.json",
@@ -84,7 +127,7 @@ def run_forensic_audit(
             "cbn_excess_charge_candidates": excess_cbn,
             "cbn_unverified_pending_rule": unverified_cbn,
         },
-        "canonical_transaction_ledger": [r.to_dict() for r in records],
+        "canonical_transaction_ledger": _enrich_ctl_records_with_findings(records, all_findings),
         "forensic_findings": [f.to_dict() for f in all_findings],
     }
 

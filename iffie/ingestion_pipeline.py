@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 from dataclasses import asdict, dataclass
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -37,6 +38,26 @@ CHANNEL_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("FEE_OR_TAX", ("FEE", "CHARGE", "COMMISSION", "VAT", "LEVY", "STAMP", "MAINTENANCE")),
 )
 
+def classify_normalized_category(description: str, debit_ngn: str, credit_ngn: str) -> str:
+    upper = description.upper()
+    if any(k in upper for k in ("REVERSAL", "REV/", "RVSL")):
+        return "REVERSAL"
+    if any(k in upper for k in ("VAT", "VALUE ADDED TAX", "STAMP DUTY", "EMTL", "ELECTRONIC MONEY TRANSFER")):
+        return "STATUTORY_LEVY"
+    if any(k in upper for k in ("FEE", "CHARGE", "SMS ALERT", "MAINTENANCE", "COMMISSION", "TOKEN")):
+        return "FEE_OR_CHARGE"
+    if any(k in upper for k in ("POS", "ATM", "CARD", "WEB")):
+        return "CARD_OR_POS"
+    if any(k in upper for k in ("NIP", "TRANSFER", "TRF", "USSD", "NEFT", "RTGS")):
+        return "TRANSFER"
+    if Decimal(credit_ngn) > Decimal("0.00") and Decimal(debit_ngn) == Decimal("0.00"):
+        return "DEPOSIT_OR_INFLOW"
+    return "GENERAL_ENTRY"
+
+def compute_evidence_link_id(source_sha256: str, page_no: int, line_span: str, raw_text: str) -> str:
+    payload = f"{source_sha256}|p{page_no}|{line_span}|{raw_text}".encode("utf-8")
+    return "EVID-" + hashlib.sha256(payload).hexdigest()[:16].upper()
+
 @dataclass(frozen=True)
 class CanonicalRecord:
     tx_date_raw: str
@@ -57,10 +78,32 @@ class CanonicalRecord:
     page_no: int
     line_span: str
     raw_text: str
-    balance_check: str
+    balance_check: str = "UNCHECKED"
+    normalized_category: str = ""
+    evidence_link_id: str = ""
+    applicable_rule_id: str = "UNASSIGNED"
+    investigation_status: str = "UNREVIEWED"
+    anomaly_flags: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if not self.normalized_category:
+            object.__setattr__(
+                self,
+                "normalized_category",
+                classify_normalized_category(self.description, self.debit_ngn, self.credit_ngn),
+            )
+        if not self.evidence_link_id:
+            object.__setattr__(
+                self,
+                "evidence_link_id",
+                compute_evidence_link_id(self.source_sha256, self.page_no, self.line_span, self.raw_text),
+            )
 
     def to_dict(self) -> dict[str, object]:
-        return asdict(self)
+        d = asdict(self)
+        d["extraction_rules_applied"] = list(self.extraction_rules_applied)
+        d["anomaly_flags"] = list(self.anomaly_flags)
+        return d
 
 def infer_channel(description: str) -> str:
     upper = description.upper()
