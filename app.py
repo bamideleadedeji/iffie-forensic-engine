@@ -51,8 +51,8 @@ with tab_audit:
     with col_bank:
         source_bank = st.text_input("Source Bank Label (optional metadata)", value="UNSPECIFIED")
         rate_choice = st.selectbox(
-            "Recovery Commission Rate (BOJ Scale)",
-            ["Auto (BOJ Scale 5%-10%)", "5%", "6%", "7%", "8%", "9%", "10%"],
+            "Recovery Commission Rate (5% or 10% on Verified CBN Excess Only)",
+            ["5%", "10%"],
         )
 
     uploaded_file = None
@@ -122,7 +122,7 @@ with tab_audit:
                         output_dir=tmp_root / "evidence",
                         source_bank=source_bank.strip() or "UNSPECIFIED",
                     )
-                    sel_pct = None if rate_choice.startswith("Auto") else rate_choice.rstrip("%")
+                    sel_pct = rate_choice.rstrip("%")
                     pdf_fp, html_fp, risk = build_litigation_pack_files(
                         bundle,
                         output_dir=tmp_root / "evidence",
@@ -182,11 +182,11 @@ with tab_audit:
             comm = risk.get("commission_schedule", {})
             if comm:
                 st.info(
-                    f"BOJ Calibrated Tier: **{comm['boj_recommended_rate_pct']}** ({comm['boj_rationale']}) | "
-                    f"Active Rate: **{comm['selected_rate_pct']}** -> Commission: **NGN {comm['consultant_commission_ngn']}** | "
+                    f"Verified CBN Excess Base: **NGN {comm['verified_recoverable_base_ngn']}** | "
+                    f"Selected Rate (**{comm['selected_rate_pct']}**): Consultant Fee **NGN {comm['consultant_commission_ngn']}** | "
                     f"Net Client Refund: **NGN {comm['net_client_refund_ngn']}**"
                 )
-                with st.expander("View Calibrated 5% - 10% Client Recovery Commission Schedule"):
+                with st.expander("View 5% & 10% Client Recovery Commission Schedule (Verified CBN Excess Only)"):
                     st.dataframe(pd.DataFrame(comm["calibrated_schedule_5_to_10_pct"]), width="stretch")
 
         dl1, dl2, dl3, dl4 = st.columns(4)

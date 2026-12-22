@@ -188,19 +188,24 @@ def build_litigation_pack_files(
         f"Document Class    : {prof.get('doc_class', '')} ({prof.get('extraction_route', '')})",
         f"Source SHA-256    : {sha}",
         "-" * 78,
+        "SECTION A - STATEMENT HEALTH",
         f"FORENSIC SEVERITY TIER              : {risk['forensic_severity_tier']}",
-        f"Verified CBN Excess Recoverable     : NGN {risk['verified_cbn_excess_recoverable_ngn']} ({risk['verified_cbn_excess_count']} item(s))",
-        f"Running-Balance Discrepancy         : NGN {risk['balance_break_discrepancy_ngn']} ({risk['balance_break_count']} break(s))",
+        f"CTL Rows / Debits / Credits         : {counts.get('ctl_transactions', 0)} | NGN {counts.get('total_debits_ngn', '0.00')} | NGN {counts.get('total_credits_ngn', '0.00')}",
+        f"Balance Reconciled (PASS)           : {counts.get('balance_reconciled_pass', 0)}",
+        "-" * 78,
+        "SECTION B - RECONCILIATION & REVIEW FINDINGS (NON-CLAIM)",
+        f"Unreconciled Balance Breaks         : NGN {risk['balance_break_discrepancy_ngn']} ({risk['balance_break_count']} break(s))",
         f"Duplicate Debit Exposure (Review)   : NGN {risk['duplicate_candidate_exposure_ngn']} ({risk['duplicate_candidate_count']} item(s))",
         f"Recurring Deduction Patterns        : {risk['recurring_pattern_count']}",
-        f"Unverified CBN Items (Pending Rule) : {risk['unverified_cbn_items_count']}",
-        f"CTL Rows / Debits / Credits         : {counts.get('ctl_transactions', 0)} | NGN {counts.get('total_debits_ngn', '0.00')} | NGN {counts.get('total_credits_ngn', '0.00')}",
         "-" * 78,
-        "CLIENT RECOVERY & BOJ COMMISSION SCHEDULE (5% - 10%)",
+        "SECTION C - REGULATORY COMPLIANCE FINDINGS",
+        f"Verified CBN Excess Recoverable     : NGN {risk['verified_cbn_excess_recoverable_ngn']} ({risk['verified_cbn_excess_count']} item(s))",
+        f"Fee/Levy Items Pending Rule         : {risk['unverified_cbn_items_count']}",
+        "-" * 78,
+        "SECTION D - FINANCIAL RECOVERY & COMMISSION SCHEDULE (5% & 10% ON VERIFIED EXCESS ONLY)",
         f"Verified Recoverable Base           : NGN {comm['verified_recoverable_base_ngn']}",
-        f"BOJ Calibrated Tier                 : {comm['boj_recommended_rate_pct']} - {comm['boj_rationale']}",
-        f"Selected Engagement Rate            : {comm['selected_rate_pct']} | Consultant Fee: NGN {comm['consultant_commission_ngn']} | Net to Client: NGN {comm['net_client_refund_ngn']}",
-        "  Scale: " + " | ".join(f"{r['commission_rate_pct']} -> Fee NGN {r['consultant_fee_ngn']} (Net NGN {r['net_client_refund_ngn']})" for r in comm["calibrated_schedule_5_to_10_pct"]),
+        f"Selected Engagement Rate            : {comm['selected_rate_pct']} | Consultant Fee: NGN {comm['consultant_commission_ngn']} | Net Client Refund: NGN {comm['net_client_refund_ngn']}",
+        "  Rates: " + " | ".join(f"{r['commission_rate_pct']} -> Fee NGN {r['consultant_fee_ngn']} (Net Client Refund NGN {r['net_client_refund_ngn']})" for r in comm["calibrated_schedule_5_to_10_pct"]),
         "=" * 78,
         "SCHEDULE OF FINDINGS & VERBATIM SOURCE EVIDENCE",
         "",
@@ -238,7 +243,7 @@ def build_litigation_pack_files(
     )
     html_path.write_text(html_doc, encoding="utf-8")
     return pdf_path, html_path, risk
-ALLOWED_COMMISSION_RATES = ("5", "6", "7", "8", "9", "10")
+ALLOWED_COMMISSION_RATES = ("5", "10")
 
 def recommend_boj_commission_rate(bundle: dict[str, object], risk: dict[str, object]) -> tuple[str, str]:
     """Calibrates 5%-10% recovery commission by client business scale (account turnover & volume)."""
@@ -266,12 +271,10 @@ def compute_recovery_commission_schedule(
     selected_rate_pct: str | None = None,
 ) -> dict[str, object]:
     """Computes client net refund and consultant commission across 5%, 6%, 7%, 8%, 9%, and 10%."""
-    cbn_rec = Decimal(str(risk.get("verified_cbn_excess_recoverable_ngn", "0.00")))
-    bal_rec = Decimal(str(risk.get("balance_break_discrepancy_ngn", "0.00")))
-    total_recoverable = cbn_rec + bal_rec
+    total_recoverable = Decimal(str(risk.get("verified_cbn_excess_recoverable_ngn", "0.00")))
 
     boj_rate, boj_rationale = recommend_boj_commission_rate(bundle, risk)
-    active_rate = selected_rate_pct if selected_rate_pct in ALLOWED_COMMISSION_RATES else boj_rate
+    active_rate = selected_rate_pct if selected_rate_pct in ALLOWED_COMMISSION_RATES else "5"
 
     matrix: list[dict[str, str]] = []
     active_fee = Decimal("0.00")
