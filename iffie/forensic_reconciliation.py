@@ -8,7 +8,15 @@ from datetime import date
 from decimal import Decimal
 import re
 
-from iffie.cbn_validator import parse_tx_date_iso
+def parse_tx_date_iso(raw: str) -> str | None:
+    from datetime import datetime as _dt
+    s = raw.strip()
+    for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y", "%d-%b-%Y", "%d-%b-%y", "%d/%m/%y", "%m/%d/%Y"):
+        try:
+            return _dt.strptime(s, fmt).strftime("%Y-%m-%d")
+        except ValueError:
+            continue
+    return None
 from iffie.ingestion_pipeline import CanonicalRecord
 
 MISMATCH_RE = re.compile(r"MISMATCH\(expected=([0-9.-]+),actual=([0-9.-]+)\)")
