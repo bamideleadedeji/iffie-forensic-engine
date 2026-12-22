@@ -41,7 +41,7 @@ class TestStructuredIngestion(unittest.TestCase):
             findings = check_balance_breaks(records)
             self.assertEqual(len(findings), 1)
             self.assertEqual(findings[0].finding_type, "RUNNING_BALANCE_BREAK")
-            self.assertEqual(findings[0].verification_status, "VERIFIED_ARITHMETIC")
+            self.assertEqual(findings[0].verification_status, "UNRESOLVED_CONTINUITY_EXCEPTION")
             self.assertEqual(len(findings[0].source_sha256), 64)
 
 

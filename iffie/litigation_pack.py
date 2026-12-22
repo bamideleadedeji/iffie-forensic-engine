@@ -67,6 +67,7 @@ def compute_forensic_risk_summary(bundle: dict[str, object]) -> dict[str, object
         elif ftype == "CBN_RULE_CHECK" and status.startswith("UNVERIFIED"):
             unverified_cbn_count += 1
 
+    balance_break_discrepancy_ngn = abs(net_unresolved_ledger_diff_signed)
     drivers: list[str] = []
     if verified_cbn_count > 0:
         drivers.append(f"{verified_cbn_count} verified CBN tariff excess debit(s) totaling NGN {verified_cbn_excess_ngn:.2f}")
