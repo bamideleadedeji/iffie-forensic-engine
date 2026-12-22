@@ -3,13 +3,14 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from iffie.ingestion_pipeline import ingest_document_to_ctl
 from iffie.litigation_pack import build_litigation_pack_files
 from iffie.report_exporter import run_forensic_audit
 
 class TestLedgerContinuityAnalysis(unittest.TestCase):
     def test_reversal_timing_and_posting_order_offsets_yield_zero_net_ledger_difference(self) -> None:
         stmt = (
+            "22-Dec-2025 Prior Deposit 22-Dec-2025 0.00 117772.14 117772.14\n"
+            "Ref: R1000\n"
             "22-Dec-2025 POS Purchase Merchant A 22-Dec-2025 53439.00 0.00 117772.14\n"
             "Ref: R1001\n"
             "22-Dec-2025 REV-POS Purchase Merchant A 22-Dec-2025 0.00 53439.00 171211.14\n"
