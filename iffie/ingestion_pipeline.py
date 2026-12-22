@@ -27,7 +27,7 @@ DR_CR_RE = re.compile(
     r"|(?:(?:NGN|₦)?\s*(?P<a2>[0-9][0-9,]*\.\d{2})\s*(?P<suf>DR|CR)\b)",
     re.IGNORECASE,
 )
-REF_RE = re.compile(r"\b(?:REF|RRN|STAN|SESSION\s*ID)[:\s#-]*([A-Za-z0-9-]+)", re.IGNORECASE)
+REF_RE = re.compile(r"\b(?:REF|RRN|STAN|SESSION\s*ID)[:\s#-]*([A-Za-z0-9-]+(?:\s+[0-9A-Fa-f]{4,})?)", re.IGNORECASE)
 
 CHANNEL_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("NIP", ("NIP", "INSTANT TRANSFER", "TRF", "TRANSFER")),
@@ -238,7 +238,7 @@ def _parse_column_major_ocr_page(
                 debit_ngn=f"{dr:.2f}",
                 credit_ngn=f"{cr:.2f}",
                 running_balance_ngn=f"{bal:.2f}",
-                reference=ref_m.group(1) if ref_m else None,
+                reference=re.sub(r"\s+", "", ref_m.group(1)) if ref_m else None,
                 channel=infer_channel(narr),
                 source_bank=source_bank,
                 source_file=profile.source_file,
@@ -352,7 +352,7 @@ def _reconstruct_from_text_lines(
                 debit_ngn=f"{dr:.2f}",
                 credit_ngn=f"{cr:.2f}",
                 running_balance_ngn=f"{bal:.2f}" if bal is not None else None,
-                reference=ref_m.group(1) if ref_m else None,
+                reference=re.sub(r"\s+", "", ref_m.group(1)) if ref_m else None,
                 channel=infer_channel(joined),
                 source_bank=source_bank,
                 source_file=profile.source_file,

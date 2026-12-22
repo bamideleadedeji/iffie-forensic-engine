@@ -8,7 +8,7 @@ from pathlib import Path
 
 from iffie.cbn_validator import validate_against_cbn_rules
 from iffie.duplicate_detector import detect_duplicate_debits
-from iffie.forensic_reconciliation import ForensicFinding, check_balance_breaks
+from iffie.forensic_reconciliation import ForensicFinding, check_balance_breaks, infer_reversal_pairs
 from iffie.ingestion_pipeline import ingest_document_to_ctl
 from iffie.pattern_detector import detect_recurring_deductions
 
@@ -65,14 +65,17 @@ def run_forensic_audit(
     profile, records = ingest_document_to_ctl(statement_path, source_bank=source_bank)
 
     from iffie.statutory_levy_checker import check_statutory_levies
-    balance_findings = check_balance_breaks(records)
+    all_bal_findings = check_balance_breaks(records)
+    balance_findings = [f for f in all_bal_findings if f.finding_type == "RUNNING_BALANCE_BREAK"]
+    timing_offset_findings = [f for f in all_bal_findings if f.finding_type == "POSTING_ORDER_TIMING_OFFSET"]
+    reversal_interpretations = infer_reversal_pairs(records)
     duplicate_findings = detect_duplicate_debits(records)
     pattern_findings = detect_recurring_deductions(records)
     cbn_findings = validate_against_cbn_rules(records, registry_path=registry_path)
     levy_findings = check_statutory_levies(records)
 
     all_findings: list[ForensicFinding] = (
-        balance_findings + duplicate_findings + pattern_findings + cbn_findings + levy_findings
+        balance_findings + timing_offset_findings + duplicate_findings + pattern_findings + cbn_findings + levy_findings
     )
 
     total_debits = sum(Decimal(r.debit_ngn) for r in records)
@@ -103,6 +106,10 @@ def run_forensic_audit(
     generated_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     bundle: dict[str, object] = {
         "statement_integrity": integrity,
+        "derived_interpretations": {
+            "reversal_hypotheses": reversal_interpretations,
+            "posting_order_timing_offsets": len(timing_offset_findings),
+        },
         "layout_fingerprint": layout_fp,
         "extraction_anomalies_queued": queued_anomalies,
         "regulatory_graph_summary": reg_graph["graph_summary"],

@@ -76,6 +76,12 @@ def validate_against_cbn_rules(
         debit = Decimal(rec.debit_ngn)
         if debit <= Decimal("0.00"):
             continue
+        is_bank_fee_or_levy = (
+            getattr(rec, "normalized_category", "") in ("FEE_OR_CHARGE", "STATUTORY_LEVY")
+            or getattr(rec, "channel", "") == "FEE_OR_TAX"
+        )
+        if not is_bank_fee_or_levy:
+            continue
         tx_iso = parse_tx_date_iso(rec.tx_date_raw)
         if tx_iso is None:
             findings.append(
