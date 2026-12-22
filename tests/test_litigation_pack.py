@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from iffie.litigation_pack import build_litigation_pack_files
+from iffie.litigation_pack import build_litigation_pack_files, compute_recovery_commission_schedule
 from iffie.report_exporter import run_forensic_audit
 
 class TestLitigationPack(unittest.TestCase):
@@ -58,24 +58,21 @@ class TestLitigationPack(unittest.TestCase):
             self.assertIn(b"NGN 12.00", pdf_bytes)
             self.assertIn(b"%%EOF", pdf_bytes)
 
+    def test_commission_schedule_strictly_5_and_10_percent_only(self) -> None:
+        bundle = {"summary_counts": {"total_credits_ngn": "1000000.00", "total_debits_ngn": "500000.00", "ctl_transactions": 50}}
+        risk = {"verified_cbn_excess_recoverable_ngn": "1000.00", "balance_break_discrepancy_ngn": "50000.00"}
 
-    def test_boj_scale_calibrates_5_to_10_percent_by_shop_turnover(self) -> None:
-        from iffie.litigation_pack import compute_recovery_commission_schedule, recommend_boj_commission_rate
-        risk = {"verified_cbn_excess_recoverable_ngn": "1000.00", "balance_break_discrepancy_ngn": "0.00"}
+        sched5 = compute_recovery_commission_schedule(bundle, risk, selected_rate_pct="5")
+        self.assertEqual(sched5["verified_recoverable_base_ngn"], "1000.00")
+        self.assertEqual(sched5["selected_rate_pct"], "5%")
+        self.assertEqual(sched5["consultant_commission_ngn"], "50.00")
+        self.assertEqual(sched5["net_client_refund_ngn"], "950.00")
+        self.assertEqual(len(sched5["calibrated_schedule_5_to_10_pct"]), 2)
+        self.assertEqual([r["commission_rate_pct"] for r in sched5["calibrated_schedule_5_to_10_pct"]], ["5%", "10%"])
 
-        small_shop = {"summary_counts": {"total_credits_ngn": "45000.00", "total_debits_ngn": "20000.00", "ctl_transactions": 8}}
-        growing_shop = {"summary_counts": {"total_credits_ngn": "250000.00", "total_debits_ngn": "100000.00", "ctl_transactions": 12}}
-        enterprise = {"summary_counts": {"total_credits_ngn": "60000000.00", "total_debits_ngn": "10000000.00", "ctl_transactions": 60}}
-
-        self.assertEqual(recommend_boj_commission_rate(small_shop, risk)[0], "5")
-        self.assertEqual(recommend_boj_commission_rate(growing_shop, risk)[0], "6")
-        self.assertEqual(recommend_boj_commission_rate(enterprise, risk)[0], "10")
-
-        sched = compute_recovery_commission_schedule(small_shop, risk)
-        self.assertEqual(sched["selected_rate_pct"], "5%")
-        self.assertEqual(sched["consultant_commission_ngn"], "50.00")
-        self.assertEqual(sched["net_client_refund_ngn"], "950.00")
-        self.assertEqual(len(sched["calibrated_schedule_5_to_10_pct"]), 6)
+        sched10 = compute_recovery_commission_schedule(bundle, risk, selected_rate_pct="10")
+        self.assertEqual(sched10["consultant_commission_ngn"], "100.00")
+        self.assertEqual(sched10["net_client_refund_ngn"], "900.00")
 
 if __name__ == "__main__":
     unittest.main()
