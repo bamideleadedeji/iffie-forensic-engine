@@ -169,7 +169,7 @@ with tab_audit:
         m1, m2, m3, m4, m5 = st.columns(5)
         m1.metric("CTL Transactions", counts["ctl_transactions"])
         m2.metric("Balance PASS", counts["balance_reconciled_pass"])
-        m3.metric("Balance Breaks", counts["balance_breaks"])
+        m3.metric("Unresolved Continuity", counts["balance_breaks"])
         m4.metric("Duplicates / Patterns", f"{counts['duplicate_debit_candidates']} / {counts['recurring_deduction_patterns']}")
         m5.metric("CBN Excess / Unverified", f"{counts['cbn_excess_charge_candidates']} / {counts['cbn_unverified_pending_rule']}")
 
@@ -177,7 +177,7 @@ with tab_audit:
             r1, r2, r3, r4 = st.columns(4)
             r1.metric("Forensic Severity Tier", risk["forensic_severity_tier"])
             r2.metric("Verified CBN Recoverable", f"NGN {risk['verified_cbn_excess_recoverable_ngn']}")
-            r3.metric("Balance Discrepancy", f"NGN {risk['balance_break_discrepancy_ngn']}")
+            r3.metric("Net Ledger Difference", f"NGN {risk['balance_break_discrepancy_ngn']}")
             r4.metric("Duplicate Exposure", f"NGN {risk['duplicate_candidate_exposure_ngn']}")
             comm = risk.get("commission_schedule", {})
             if comm:

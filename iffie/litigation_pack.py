@@ -27,11 +27,13 @@ def compute_forensic_risk_summary(bundle: dict[str, object]) -> dict[str, object
     findings: list[dict[str, object]] = list(bundle.get("forensic_findings", []))  # type: ignore[arg-type]
 
     verified_cbn_excess_ngn = Decimal("0.00")
-    balance_break_discrepancy_ngn = Decimal("0.00")
+    net_unresolved_ledger_diff_signed = Decimal("0.00")
     duplicate_candidate_ngn = Decimal("0.00")
 
     verified_cbn_count = 0
     balance_break_count = 0
+    reversal_timing_count = 0
+    posting_order_count = 0
     duplicate_count = 0
     recurring_count = 0
     unverified_cbn_count = 0
@@ -51,7 +53,12 @@ def compute_forensic_risk_summary(bundle: dict[str, object]) -> dict[str, object
             balance_break_count += 1
             mm = MISMATCH_RE.search(detail)
             if mm:
-                balance_break_discrepancy_ngn += abs(Decimal(mm.group(1)) - Decimal(mm.group(2)))
+                net_unresolved_ledger_diff_signed += Decimal(mm.group(2)) - Decimal(mm.group(1))
+        elif ftype == "POSTING_ORDER_TIMING_OFFSET":
+            if "REVERSAL_TIMING" in detail:
+                reversal_timing_count += 1
+            else:
+                posting_order_count += 1
         elif ftype == "DUPLICATE_DEBIT_CANDIDATE":
             duplicate_count += 1
             duplicate_candidate_ngn += amt
@@ -82,7 +89,9 @@ def compute_forensic_risk_summary(bundle: dict[str, object]) -> dict[str, object
         "verified_cbn_excess_count": verified_cbn_count,
         "verified_cbn_excess_recoverable_ngn": f"{verified_cbn_excess_ngn:.2f}",
         "balance_break_count": balance_break_count,
-        "balance_break_discrepancy_ngn": f"{balance_break_discrepancy_ngn:.2f}",
+        "balance_break_discrepancy_ngn": f"{abs(net_unresolved_ledger_diff_signed):.2f}",
+        "reversal_timing_count": reversal_timing_count,
+        "posting_order_count": posting_order_count,
         "duplicate_candidate_count": duplicate_count,
         "duplicate_candidate_exposure_ngn": f"{duplicate_candidate_ngn:.2f}",
         "recurring_pattern_count": recurring_count,
@@ -193,8 +202,8 @@ def build_litigation_pack_files(
         f"CTL Rows / Debits / Credits         : {counts.get('ctl_transactions', 0)} | NGN {counts.get('total_debits_ngn', '0.00')} | NGN {counts.get('total_credits_ngn', '0.00')}",
         f"Balance Reconciled (PASS)           : {counts.get('balance_reconciled_pass', 0)}",
         "-" * 78,
-        "SECTION B - RECONCILIATION & REVIEW FINDINGS (NON-CLAIM)",
-        f"Unreconciled Balance Breaks         : NGN {risk['balance_break_discrepancy_ngn']} ({risk['balance_break_count']} break(s))",
+        "SECTION B - LEDGER CONTINUITY ANALYSIS & REVIEW FINDINGS (NON-CLAIM)",
+        f"Net Unresolved Ledger Difference    : NGN {risk['balance_break_discrepancy_ngn']} ({risk['balance_break_count']} unresolved | {risk.get('reversal_timing_count', 0)} reversal timing | {risk.get('posting_order_count', 0)} posting order)",
         f"Duplicate Debit Exposure (Review)   : NGN {risk['duplicate_candidate_exposure_ngn']} ({risk['duplicate_candidate_count']} item(s))",
         f"Recurring Deduction Patterns        : {risk['recurring_pattern_count']}",
         "-" * 78,
