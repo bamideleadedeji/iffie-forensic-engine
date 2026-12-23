@@ -91,6 +91,7 @@ def compute_forensic_risk_summary(bundle: dict[str, object]) -> dict[str, object
     pass_total = int(counts_map.get("balance_reconciled_pass", 0))
     timing_offset_count = reversal_timing_count + posting_order_count
     verified_levy_count = 0
+    total_verified_recoverable = verified_cbn_excess_ngn
     total_cont_events = balance_break_count + timing_offset_count
     resolved_cont_events = timing_offset_count
     continuity_precision_pct = round(
