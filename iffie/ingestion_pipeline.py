@@ -312,8 +312,21 @@ def _reconstruct_from_text_lines(
         cr = Decimal("0.00")
         rules_used: list[str] = ["DATE_ANCHOR_GROUPING"]
         explicit_matches = list(DR_CR_RE.finditer(joined))
+        dash_pair_m = re.search(
+            r"(?:(?P<dash_dr>-)\s+(?P<cr_amt>[0-9,]+\.\d{2})|(?P<dr_amt>[0-9,]+\.\d{2})\s+(?P<dash_cr>-))\s+(?P<bal_amt>[0-9,]+\.\d{2})\s*$",
+            joined,
+        )
 
-        if explicit_matches:
+        if dash_pair_m:
+            bal = _to_dec(dash_pair_m.group("bal_amt"))
+            if dash_pair_m.group("dr_amt"):
+                dr = _to_dec(dash_pair_m.group("dr_amt")) or Decimal("0.00")
+                cr = Decimal("0.00")
+            else:
+                dr = Decimal("0.00")
+                cr = _to_dec(dash_pair_m.group("cr_amt")) or Decimal("0.00")
+            rules_used.append("DASH_ZERO_COLUMN_PAIR")
+        elif explicit_matches:
             for m in explicit_matches:
                 tag = (m.group("pre") or m.group("suf") or "").upper()
                 amt = _to_dec(m.group("a1") or m.group("a2"))
@@ -329,20 +342,7 @@ def _reconstruct_from_text_lines(
                 rules_used.append("RUNNING_BALANCE_MARKER")
         else:
             bare_decs = [v for v in (_to_dec(x) for x in BARE_DEC_RE.findall(joined)) if v is not None]
-            dash_pair_m = re.search(
-                r"(?:(?P<dash_dr>-)\s+(?P<cr_amt>[0-9,]+\.\d{2})|(?P<dr_amt>[0-9,]+\.\d{2})\s+(?P<dash_cr>-))\s+(?P<bal_amt>[0-9,]+\.\d{2})\s*$",
-                joined,
-            )
-            if dash_pair_m:
-                bal = _to_dec(dash_pair_m.group("bal_amt"))
-                if dash_pair_m.group("dr_amt"):
-                    dr = _to_dec(dash_pair_m.group("dr_amt")) or Decimal("0.00")
-                    cr = Decimal("0.00")
-                else:
-                    dr = Decimal("0.00")
-                    cr = _to_dec(dash_pair_m.group("cr_amt")) or Decimal("0.00")
-                rules_used.append("DASH_ZERO_COLUMN_PAIR")
-            elif len(bare_decs) >= 3:
+            if len(bare_decs) >= 3:
                 a, b, c = bare_decs[-3], bare_decs[-2], bare_decs[-1]
                 dr, cr, bal, learned_order, arith_rule = resolve_triplet_with_balance_arithmetic(
                     a, b, c, prev_bal, learned_order=learned_order
