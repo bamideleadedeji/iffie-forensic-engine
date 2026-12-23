@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 from datetime import date, datetime
+from itertools import permutations
 from decimal import Decimal
 import re
 
@@ -122,18 +123,35 @@ def check_balance_breaks(records: list[CanonicalRecord]) -> list[ForensicFinding
                     cls_by_idx[idx_b] = "REVERSAL_TIMING"
                     break
             continue
-        for j in range(i + 1, len(raw_breaks)):
-            idx_b, rec_b, _ = raw_breaks[j]
-            if idx_b not in resolved_indices and abs(idx_b - idx_a) <= 3 and rec_a.tx_date_raw == rec_b.tx_date_raw:
-                if idx_a > 0 and records[idx_a - 1].running_balance_ngn is not None and rec_b.running_balance_ngn is not None:
-                    prev_b = Decimal(records[idx_a - 1].running_balance_ngn)
-                    span_dr = sum(Decimal(records[k].debit_ngn) for k in range(idx_a, idx_b + 1))
-                    span_cr = sum(Decimal(records[k].credit_ngn) for k in range(idx_a, idx_b + 1))
-                    expected_span = prev_b + span_cr - span_dr
-                    end_a_ok = rec_a.running_balance_ngn is not None and abs(expected_span - Decimal(rec_a.running_balance_ngn)) <= Decimal("0.01")
-                    end_b_ok = abs(expected_span - Decimal(rec_b.running_balance_ngn)) <= Decimal("0.01")
-                    if end_a_ok or end_b_ok:
-                        for k in range(idx_a, idx_b + 1):
+        # Generic local permutation check across 2..5 consecutive same-day entries from last anchored balance
+        if idx_a > 0:
+            anchor_idx = idx_a - 1
+            while anchor_idx > 0 and anchor_idx in resolved_indices:
+                anchor_idx -= 1
+            anchor_bal_str = records[anchor_idx].running_balance_ngn
+            if anchor_bal_str is not None:
+                prev_b = Decimal(anchor_bal_str)
+                max_end = min(len(records) - 1, idx_a + 4)
+                for end_idx in range(idx_a + 1, max_end + 1):
+                    if records[end_idx].tx_date_raw != rec_a.tx_date_raw:
+                        break
+                    span = records[idx_a : end_idx + 1]
+                    if any(r.running_balance_ngn is None for r in span):
+                        continue
+                    valid_perm = False
+                    for perm in permutations(span):
+                        sim_bal = prev_b
+                        ok = True
+                        for r_item in perm:
+                            sim_bal = sim_bal + Decimal(r_item.credit_ngn) - Decimal(r_item.debit_ngn)
+                            if abs(sim_bal - Decimal(r_item.running_balance_ngn)) > Decimal("0.01"):
+                                ok = False
+                                break
+                        if ok:
+                            valid_perm = True
+                            break
+                    if valid_perm:
+                        for k in range(idx_a, end_idx + 1):
                             if any(rb[0] == k for rb in raw_breaks):
                                 resolved_indices.add(k)
                                 cls_by_idx[k] = "OUT_OF_ORDER_POSTING"

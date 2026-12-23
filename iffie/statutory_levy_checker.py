@@ -18,7 +18,7 @@ from iffie.cbn_validator import parse_tx_date_iso
 from iffie.forensic_reconciliation import ForensicFinding
 from iffie.ingestion_pipeline import CanonicalRecord
 
-LEVY_KEYWORDS = ("STAMP DUTY", "EMTL", "ELECTRONIC MONEY TRANSFER", "VAT", "VALUE ADDED TAX")
+LEVY_KEYWORDS = ("STAMP DUTY", "EMTL", "EMT CHARGE", "EMT", "ELECTRONIC MONEY TRANSFER", "ELECTRONIC TRANSFER LEVY", "GOVT LEVY", "VAT", "VALUE ADDED TAX")
 
 @dataclass(frozen=True)
 class StatutoryLevyRule:
