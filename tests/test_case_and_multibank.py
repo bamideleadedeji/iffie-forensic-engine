@@ -33,7 +33,7 @@ class TestCaseAndMultiBank(unittest.TestCase):
                 case_id="CASE-2026-001",
                 customer_name="CLIENT_A",
                 investigator="LEAD_AUDITOR",
-                accounts_covered=["GTB-001", "ACCESS-002"],
+                accounts_covered=["INSTITUTION_A-001", "INSTITUTION_B-002"],
                 evidence_sha256_list=["a" * 64],
                 final_report_path=rep,
                 vault_dir=t,
@@ -44,7 +44,7 @@ class TestCaseAndMultiBank(unittest.TestCase):
                     case_id="CASE-2026-001",
                     customer_name="CLIENT_A",
                     investigator="LEAD_AUDITOR",
-                    accounts_covered=["GTB-001"],
+                    accounts_covered=["INSTITUTION_A-001"],
                     evidence_sha256_list=["a" * 64],
                     final_report_path=rep,
                     vault_dir=t,
@@ -61,7 +61,7 @@ class TestCaseAndMultiBank(unittest.TestCase):
                 case_id="CASE-2026-002",
                 customer_name="CLIENT_B",
                 investigator="AUDITOR_1",
-                account_label="UBA-001",
+                account_label="INSTITUTION_C-001",
                 evidence_sha256="b" * 64,
                 milestone_event="CTL_CREATED",
                 investigator_note="Initial review completed.",
@@ -76,7 +76,7 @@ class TestCaseAndMultiBank(unittest.TestCase):
                 final_report_path=rep,
                 vault_dir=t,
             )
-            self.assertIn("UBA-001", snap["accounts_covered"])
+            self.assertIn("INSTITUTION_C-001", snap["accounts_covered"])
             self.assertEqual(len(snap["chronological_timeline"]), 3)
 
 if __name__ == "__main__":

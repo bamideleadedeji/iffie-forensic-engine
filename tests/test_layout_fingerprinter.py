@@ -25,21 +25,21 @@ class TestLayoutFingerprinter(unittest.TestCase):
             f1.write_text(v1_csv, encoding="utf-8")
             f2.write_text(v2_csv, encoding="utf-8")
 
-            p1, r1 = ingest_document_to_ctl(f1, source_bank="GTBANK")
-            e1 = register_layout_fingerprint(p1, r1, source_bank="GTBANK", registry_path=reg)
+            p1, r1 = ingest_document_to_ctl(f1, source_bank="INSTITUTION_A")
+            e1 = register_layout_fingerprint(p1, r1, source_bank="INSTITUTION_A", registry_path=reg)
             self.assertEqual(e1["layout_version"], 1)
-            self.assertEqual(e1["layout_label"], "GTBANK Layout Version 1")
+            self.assertEqual(e1["layout_label"], "INSTITUTION_A Layout Version 1")
 
             # Same structure increments documents_seen on Version 1
-            e1_again = register_layout_fingerprint(p1, r1, source_bank="GTBANK", registry_path=reg)
+            e1_again = register_layout_fingerprint(p1, r1, source_bank="INSTITUTION_A", registry_path=reg)
             self.assertEqual(e1_again["layout_version"], 1)
             self.assertEqual(e1_again["documents_seen"], 2)
 
             # Changed column layout automatically creates Layout Version 2
-            p2, r2 = ingest_document_to_ctl(f2, source_bank="GTBANK")
-            e2 = register_layout_fingerprint(p2, r2, source_bank="GTBANK", registry_path=reg)
+            p2, r2 = ingest_document_to_ctl(f2, source_bank="INSTITUTION_A")
+            e2 = register_layout_fingerprint(p2, r2, source_bank="INSTITUTION_A", registry_path=reg)
             self.assertEqual(e2["layout_version"], 2)
-            self.assertEqual(e2["layout_label"], "GTBANK Layout Version 2")
+            self.assertEqual(e2["layout_label"], "INSTITUTION_A Layout Version 2")
 
     def test_queues_zero_record_extraction_for_engineer_review(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

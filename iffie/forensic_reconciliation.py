@@ -38,7 +38,7 @@ def parse_tx_date_iso(raw: str) -> str | None:
 
 def _norm_tokens(text: str) -> set[str]:
     clean = re.sub(r"\b(?:REV|REVERSAL|RVSL|BILL|PAYMENT|TO|ON|POS|FROM|REF|LANG)\b", " ", text.upper())
-    return {t for t in re.findall(r"[A-Z]{3,}", clean) if t not in {"BAMIDELE", "ADEDEJI", "NGN"}}
+    return {t for t in re.findall(r"[A-Z]{3,}", clean) if t not in {"NGN", "ACCOUNT", "BALANCE", "STATEMENT"}}
 
 def infer_reversal_pairs(records: list[CanonicalRecord], max_days: int = 3) -> list[dict[str, object]]:
     debits: list[tuple[int, CanonicalRecord, Decimal, date | None]] = []

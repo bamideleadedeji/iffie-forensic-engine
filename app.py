@@ -547,7 +547,7 @@ with tab_case:
         cust_name = st.text_input("Client / Entity Name", placeholder="CLIENT_ENTITY_A")
     with c2:
         inv_name = st.text_input("Lead Investigator", value="LEAD_FORENSIC_AUDITOR")
-        acct_lbl = st.text_input("Account / Bank Label", placeholder="GTBANK-001")
+        acct_lbl = st.text_input("Account / Bank Label", placeholder="INSTITUTION_A-001")
     with c3:
         default_sha = st.session_state.get("iffie_bundle", {}).get("document_profile", {}).get("source_sha256", "")
         ev_sha = st.text_input("Evidence SHA-256 Digest", value=default_sha)

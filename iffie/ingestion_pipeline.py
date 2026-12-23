@@ -209,7 +209,7 @@ def _parse_column_major_ocr_page(
         and not BARE_DEC_RE.fullmatch(ln)
         and not ln.startswith("@")
         and not re.fullmatch(r"\d{10}", ln)
-        and ln.upper() not in ("APATA - IBADAN", "NAIRA", "BAMIDELE ADEDEJI")
+        and ln.upper() not in ("NAIRA", "ACCOUNT HOLDER", "SAVINGS", "CURRENT")
     ]
     joined_narr = " ".join(narr_lines)
     split_parts = re.split(
