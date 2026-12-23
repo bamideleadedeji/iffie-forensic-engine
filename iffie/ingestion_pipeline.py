@@ -212,10 +212,8 @@ def _parse_column_major_ocr_page(
         and ln.upper() not in ("NAIRA", "ACCOUNT HOLDER", "SAVINGS", "CURRENT")
     ]
     joined_narr = " ".join(narr_lines)
-    split_parts = re.split(
-        r"(?<=\bRef:\s?[A-Za-z0-9-]{8,})\s+(?=[A-Za-z0-9]{6,}|[A-Z]{3,})",
-        joined_narr,
-    )
+    marked_narr = re.sub(r"(\bRef:\s?[A-Za-z0-9-]{6,})\s+", r"\1\n", joined_narr)
+    split_parts = marked_narr.split("\n")
     narr_blocks = [" ".join(p.split()) for p in split_parts if p.strip()]
     if len(narr_blocks) > n_tx and len(narr_blocks) >= 2:
         # Merge any leading header fragment into the first transaction narration
