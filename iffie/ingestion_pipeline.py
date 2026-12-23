@@ -16,7 +16,7 @@ from iffie.document_classifier import (
 )
 
 DATE_RE = re.compile(
-    r"(?P<dt>\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b|\b\d{1,2}-[A-Za-z]{3}-\d{2,4}\b|\b\d{4}-\d{2}-\d{2}\b)"
+    r"(?P<dt>\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b|\b\d{1,2}[/-][A-Za-z]{3}[/-]\d{2,4}\b|\b\d{4}-\d{2}-\d{2}\b)"
 )
 BAL_RE = re.compile(
     r"(?:RUNNING\s+BALANCE|AVAILABLE\s+BALANCE|BALANCE|BAL)\s*[:\-]?\s*(?:NGN|₦)?\s*([0-9][0-9,]*\.\d{2})",
