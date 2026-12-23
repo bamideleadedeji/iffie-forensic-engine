@@ -45,9 +45,10 @@ def compute_forensic_risk_summary(bundle: dict[str, object]) -> dict[str, object
         amt = Decimal(str(f.get("amount_ngn", "0.00")))
 
         if ftype == "EXCESS_CHARGE_CANDIDATE" and status == "VERIFIED_AGAINST_APPROVED_RULE":
-            verified_cbn_count += 1
+            has_6q = "6Q_PROOF=" in detail or (bool(f.get("rule_citation")) and bool(f.get("tx_date_raw")))
             m = EXCESS_RE.search(detail)
-            if m:
+            if has_6q and m:
+                verified_cbn_count += 1
                 verified_cbn_excess_ngn += Decimal(m.group(1)) - Decimal(m.group(2))
         elif ftype == "RUNNING_BALANCE_BREAK":
             balance_break_count += 1
