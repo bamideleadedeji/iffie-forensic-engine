@@ -278,7 +278,8 @@ def _reconstruct_from_text_lines(
             buf_joined = " ".join(buf)
             has_explicit = bool(DR_CR_RE.search(buf_joined)) or bool(BAL_RE.search(buf_joined))
             has_triplet = len(BARE_DEC_RE.findall(buf_joined)) >= 3
-            if buf and start_idx is not None and (has_explicit or has_triplet):
+            has_dash_pair = bool(re.search(r"(?:^|\s)-\s+[0-9,]+\.\d{2}\s+[0-9,]+\.\d{2}|[0-9,]+\.\d{2}\s+-\s+[0-9,]+\.\d{2}", buf_joined)) and len(BARE_DEC_RE.findall(buf_joined)) >= 2
+            if buf and start_idx is not None and (has_explicit or has_triplet or has_dash_pair):
                 blocks.append((start_idx, idx - 1, buf))
                 start_idx = idx
                 buf = [s]
@@ -328,7 +329,20 @@ def _reconstruct_from_text_lines(
                 rules_used.append("RUNNING_BALANCE_MARKER")
         else:
             bare_decs = [v for v in (_to_dec(x) for x in BARE_DEC_RE.findall(joined)) if v is not None]
-            if len(bare_decs) >= 3:
+            dash_pair_m = re.search(
+                r"(?:(?P<dash_dr>-)\s+(?P<cr_amt>[0-9,]+\.\d{2})|(?P<dr_amt>[0-9,]+\.\d{2})\s+(?P<dash_cr>-))\s+(?P<bal_amt>[0-9,]+\.\d{2})\s*$",
+                joined,
+            )
+            if dash_pair_m:
+                bal = _to_dec(dash_pair_m.group("bal_amt"))
+                if dash_pair_m.group("dr_amt"):
+                    dr = _to_dec(dash_pair_m.group("dr_amt")) or Decimal("0.00")
+                    cr = Decimal("0.00")
+                else:
+                    dr = Decimal("0.00")
+                    cr = _to_dec(dash_pair_m.group("cr_amt")) or Decimal("0.00")
+                rules_used.append("DASH_ZERO_COLUMN_PAIR")
+            elif len(bare_decs) >= 3:
                 a, b, c = bare_decs[-3], bare_decs[-2], bare_decs[-1]
                 dr, cr, bal, learned_order, arith_rule = resolve_triplet_with_balance_arithmetic(
                     a, b, c, prev_bal, learned_order=learned_order
