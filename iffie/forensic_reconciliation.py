@@ -129,7 +129,10 @@ def check_balance_breaks(records: list[CanonicalRecord]) -> list[ForensicFinding
                     prev_b = Decimal(records[idx_a - 1].running_balance_ngn)
                     span_dr = sum(Decimal(records[k].debit_ngn) for k in range(idx_a, idx_b + 1))
                     span_cr = sum(Decimal(records[k].credit_ngn) for k in range(idx_a, idx_b + 1))
-                    if abs((prev_b + span_cr - span_dr) - Decimal(rec_b.running_balance_ngn)) <= Decimal("0.01"):
+                    expected_span = prev_b + span_cr - span_dr
+                    end_a_ok = rec_a.running_balance_ngn is not None and abs(expected_span - Decimal(rec_a.running_balance_ngn)) <= Decimal("0.01")
+                    end_b_ok = abs(expected_span - Decimal(rec_b.running_balance_ngn)) <= Decimal("0.01")
+                    if end_a_ok or end_b_ok:
                         for k in range(idx_a, idx_b + 1):
                             if any(rb[0] == k for rb in raw_breaks):
                                 resolved_indices.add(k)

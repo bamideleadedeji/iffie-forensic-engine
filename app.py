@@ -188,6 +188,18 @@ with tab_audit:
                 )
                 with st.expander("View 5% & 10% Client Recovery Commission Schedule (Verified CBN Excess Only)"):
                     st.dataframe(pd.DataFrame(comm["calibrated_schedule_5_to_10_pct"]), width="stretch")
+            prec = risk.get("forensic_precision_metrics", {})
+            if prec:
+                with st.expander("View Quantitative Forensic Precision Metrics (Extraction / Regulatory / Continuity / Recovery)"):
+                    p1, p2, p3, p4 = st.columns(4)
+                    ep = prec.get("extraction_precision", {})
+                    rp = prec.get("regulatory_precision", {})
+                    cp = prec.get("ledger_continuity_precision", {})
+                    rv = prec.get("recovery_precision", {})
+                    p1.metric("Extraction (CTL / PASS)", f"{ep.get('ctl_transactions_extracted', 0)} / {ep.get('balance_reconciled_pass', 0)}")
+                    p2.metric("Regulatory Filter (Eligible / Screened)", f"{rp.get('eligible_fee_or_levy_items', 0)} / {rp.get('total_transactions_screened', 0)}")
+                    p3.metric("Continuity Classification", f"{cp.get('continuity_classification_rate_pct', 100.0)}%")
+                    p4.metric("Recovery Claimed (Verified)", f"NGN {rv.get('verified_recoverable_ngn', '0.00')}")
 
         dl1, dl2, dl3, dl4 = st.columns(4)
         with dl1:

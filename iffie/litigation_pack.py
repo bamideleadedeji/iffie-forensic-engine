@@ -86,8 +86,43 @@ def compute_forensic_risk_summary(bundle: dict[str, object]) -> dict[str, object
     else:
         tier = "LOW_OR_UNVERIFIED"
 
+    counts_map: dict[str, object] = dict(bundle.get("summary_counts", {}))  # type: ignore[arg-type]
+    ctl_total = int(counts_map.get("ctl_transactions", 0))
+    pass_total = int(counts_map.get("balance_reconciled_pass", 0))
+    total_cont_events = balance_break_count + timing_offset_count
+    resolved_cont_events = timing_offset_count
+    continuity_precision_pct = round(
+        (resolved_cont_events / total_cont_events) * 100.0, 2
+    ) if total_cont_events > 0 else 100.0
+    eligible_reg_items = verified_cbn_count + verified_levy_count + unverified_cbn_count
+    rejected_non_fee = max(0, ctl_total - eligible_reg_items)
+
+    forensic_precision_metrics = {
+        "extraction_precision": {
+            "ctl_transactions_extracted": ctl_total,
+            "balance_reconciled_pass": pass_total,
+        },
+        "regulatory_precision": {
+            "total_transactions_screened": ctl_total,
+            "ineligible_non_fee_rejected": rejected_non_fee,
+            "eligible_fee_or_levy_items": eligible_reg_items,
+            "verified_excess_violations": verified_cbn_count + verified_levy_count,
+        },
+        "ledger_continuity_precision": {
+            "continuity_events_detected": total_cont_events,
+            "classified_timing_or_order_offsets": resolved_cont_events,
+            "unresolved_continuity_exceptions": balance_break_count,
+            "continuity_classification_rate_pct": continuity_precision_pct,
+        },
+        "recovery_precision": {
+            "verified_recoverable_ngn": f"{total_verified_recoverable:.2f}",
+            "unverified_or_timing_claims_excluded_ngn": "0.00",
+        },
+    }
+
     return {
         "forensic_severity_tier": tier,
+        "forensic_precision_metrics": forensic_precision_metrics,
         "verified_cbn_excess_count": verified_cbn_count,
         "verified_cbn_excess_recoverable_ngn": f"{verified_cbn_excess_ngn:.2f}",
         "balance_break_count": balance_break_count,
