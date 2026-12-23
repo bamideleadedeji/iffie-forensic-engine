@@ -132,7 +132,7 @@ def validate_against_cbn_rules(
             findings.append(
                 ForensicFinding(
                     finding_type="CBN_RULE_CHECK",
-                    verification_status="UNVERIFIED - Unparsed Transaction Date",
+                    verification_status="UNVERIFIED — Unparsed Transaction Date",
                     tx_date_raw=rec.tx_date_raw,
                     amount_ngn=rec.debit_ngn,
                     rule_citation="NONE",
@@ -151,7 +151,7 @@ def validate_against_cbn_rules(
             findings.append(
                 ForensicFinding(
                     finding_type="CBN_RULE_CHECK",
-                    verification_status="UNVERIFIED - Pending Approved CBN Rule",
+                    verification_status="UNVERIFIED — Pending Approved CBN Rule",
                     tx_date_raw=rec.tx_date_raw,
                     amount_ngn=rec.debit_ngn,
                     rule_citation="NONE_APPROVED_FOR_DATE",
@@ -201,7 +201,7 @@ def validate_against_cbn_rules(
             findings.append(
                 ForensicFinding(
                     finding_type="CBN_RULE_CHECK",
-                    verification_status="UNVERIFIED - Pending Approved CBN Rule",
+                    verification_status="UNVERIFIED — Pending Approved CBN Rule",
                     tx_date_raw=rec.tx_date_raw,
                     amount_ngn=rec.debit_ngn,
                     rule_citation="NO_CATEGORY_OR_TIER_MATCH",
