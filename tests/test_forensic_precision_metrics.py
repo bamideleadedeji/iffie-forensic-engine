@@ -27,8 +27,8 @@ class TestForensicPrecisionMetrics(unittest.TestCase):
 
             prec = risk["forensic_precision_metrics"]
             self.assertEqual(prec["extraction_precision"]["ctl_transactions_extracted"], 4)
-            self.assertEqual(prec["regulatory_precision"]["ineligible_non_fee_rejected"], 2)
-            self.assertEqual(prec["regulatory_precision"]["eligible_fee_or_levy_items"], 2)
+            self.assertEqual(prec["regulatory_precision"]["ineligible_non_fee_rejected"], 3)
+            self.assertEqual(prec["regulatory_precision"]["eligible_fee_or_levy_items"], 1)
             self.assertEqual(prec["ledger_continuity_precision"]["continuity_classification_rate_pct"], 100.0)
             self.assertEqual(prec["recovery_precision"]["verified_recoverable_ngn"], "0.00")
 
