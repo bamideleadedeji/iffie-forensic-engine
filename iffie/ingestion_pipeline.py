@@ -213,7 +213,7 @@ def _parse_column_major_ocr_page(
     ]
     joined_narr = " ".join(narr_lines)
     split_parts = re.split(
-        r"(?=(?:\b\d{10,}\s*\||\bBill Payment\b|\bBANKNIP\b|\bPOS Purchase\b|\bCARD MAINTENANCE\b|\bVAT on\b))",
+        r"(?<=\bRef:\s?[A-Za-z0-9-]{8,})\s+(?=[A-Za-z0-9]{6,}|[A-Z]{3,})",
         joined_narr,
     )
     narr_blocks = [" ".join(p.split()) for p in split_parts if p.strip()]

@@ -126,7 +126,7 @@ def check_balance_breaks(records: list[CanonicalRecord]) -> list[ForensicFinding
         # Generic local permutation check across 2..5 consecutive same-day entries from last anchored balance
         if idx_a > 0:
             anchor_idx = idx_a - 1
-            while anchor_idx > 0 and anchor_idx in resolved_indices:
+            while anchor_idx > 0 and records[anchor_idx].balance_check not in ("PASS", "OPENING_OR_UNANCHORED"):
                 anchor_idx -= 1
             anchor_bal_str = records[anchor_idx].running_balance_ngn
             if anchor_bal_str is not None:

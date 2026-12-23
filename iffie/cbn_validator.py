@@ -165,7 +165,11 @@ def validate_against_cbn_rules(
             )
             continue
 
-        desc_upper = rec.description.upper()
+        desc_upper = re.sub(
+            r"\b(?:SMS\s+NOTIFICATION\s+CHARGE|TEXT\s+ALERT\s+CHARGE|ACCOUNT\s+ALERT\s+CHARGE|SMS\s+ALERT)\b",
+            "SMS ALERT CHARGE",
+            rec.description.upper(),
+        )
         principal = _find_underlying_principal(rec, idx, records)
         matched_any = False
         for rule in active_rules:
