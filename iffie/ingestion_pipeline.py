@@ -319,13 +319,19 @@ def _reconstruct_from_text_lines(
 
         if dash_pair_m:
             bal = _to_dec(dash_pair_m.group("bal_amt"))
+            raw_amt = _to_dec(dash_pair_m.group("dr_amt") or dash_pair_m.group("cr_amt")) or Decimal("0.00")
             if dash_pair_m.group("dr_amt"):
-                dr = _to_dec(dash_pair_m.group("dr_amt")) or Decimal("0.00")
-                cr = Decimal("0.00")
+                a, b = raw_amt, Decimal("0.00")
             else:
-                dr = Decimal("0.00")
-                cr = _to_dec(dash_pair_m.group("cr_amt")) or Decimal("0.00")
-            rules_used.append("DASH_ZERO_COLUMN_PAIR")
+                a, b = Decimal("0.00"), raw_amt
+            if bal is not None:
+                dr, cr, bal, learned_order, arith_rule = resolve_triplet_with_balance_arithmetic(
+                    a, b, bal, prev_bal, learned_order=learned_order
+                )
+                rules_used.extend(["DASH_ZERO_COLUMN_PAIR", arith_rule])
+            else:
+                dr, cr = a, b
+                rules_used.append("DASH_ZERO_COLUMN_PAIR")
         elif explicit_matches:
             for m in explicit_matches:
                 tag = (m.group("pre") or m.group("suf") or "").upper()
