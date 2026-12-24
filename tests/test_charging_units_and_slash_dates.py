@@ -49,7 +49,7 @@ class TestChargingUnitsAndSlashDates(unittest.TestCase):
 
     def test_explicit_message_count_verifies_per_message_excess_accurately(self) -> None:
         stmt = (
-            "09/Jun/2026 09/Jun/2026 REF900 SMS ALERT CHARGE (2 MESSAGES) - 10.00 8,990.00\n"
+            "08/Jun/2026 08/Jun/2026 REF899 OPENING DEPOSIT 9,000.00 - 9,000.00\n09/Jun/2026 09/Jun/2026 REF900 SMS ALERT CHARGE (2 MESSAGES) - 10.00 8,990.00\n"
         )
         rules = [{
             "rule_id": "CBN-SMS-2020-001",

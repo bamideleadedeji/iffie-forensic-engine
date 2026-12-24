@@ -326,7 +326,7 @@ def _reconstruct_from_text_lines(
         rules_used: list[str] = ["DATE_ANCHOR_GROUPING"]
         explicit_matches = list(DR_CR_RE.finditer(joined))
         dash_pair_m = re.search(
-            r"(?:(?P<dash_dr>-)\s+(?P<cr_amt>[0-9,]+\.\d{2})|(?P<dr_amt>[0-9,]+\.\d{2})\s+(?P<dash_cr>-))\s+(?P<bal_amt>[0-9,]+\.\d{2})\s*$",
+            r"(?:(?P<dash_dr>-)\s+(?P<cr_amt>[0-9,]+\.\d{2})|(?P<dr_amt>[0-9,]+\.\d{2})\s+(?P<dash_cr>-))\s+(?P<bal_amt>[0-9,]+\.\d{2})(?:\s+\d{1,3}|\s+[A-Za-z].*)?$",
             joined,
         )
 
