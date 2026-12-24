@@ -297,6 +297,22 @@ def _reconstruct_from_text_lines(
     prev_bal: Decimal | None = None
     learned_order = "DR_CR_BAL"
     # Universal 2-row accounting lookahead: infer CR_DR_BAL vs DR_CR_BAL from row 0->1 balance transition
+    if any(re.search(r"[0-9,]+\.\d{2}\s+-\s+[0-9,]+\.\d{2}", " ".join(b[2])) for b in blocks):
+        # If statement contains "Amount - Balance" rows, check whether they increase balance (CR_DR_BAL) or decrease balance (DR_CR_BAL)
+        for bi in range(1, len(blocks)):
+            jb_prev, jb_curr = " ".join(blocks[bi - 1][2]), " ".join(blocks[bi][2])
+            mb0 = re.search(r"([0-9,]+\.\d{2})(?:\s+\d{1,3}|\s+[A-Za-z].*)?$", jb_prev)
+            mb1 = re.search(r"(?:(?P<d1>-)\s+(?P<c1>[0-9,]+\.\d{2})|(?P<a1>[0-9,]+\.\d{2})\s+(?P<e1>-))\s+(?P<b1>[0-9,]+\.\d{2})(?:\s+\d{1,3}|\s+[A-Za-z].*)?$", jb_curr)
+            if mb0 and mb1:
+                pb0, pb1 = _to_dec(mb0.group(1)), _to_dec(mb1.group("b1"))
+                pv1 = _to_dec(mb1.group("a1") or mb1.group("c1"))
+                if pb0 is not None and pb1 is not None and pv1 is not None:
+                    if mb1.group("a1") and abs((pb0 + pv1) - pb1) <= Decimal("0.01"):
+                        learned_order = "CR_DR_BAL"
+                        break
+                    if mb1.group("c1") and abs((pb0 - pv1) - pb1) <= Decimal("0.01"):
+                        learned_order = "CR_DR_BAL"
+                        break
     if len(blocks) >= 2:
         j0, j1 = " ".join(blocks[0][2]), " ".join(blocks[1][2])
         m0 = re.search(r"(?:(?P<d0>-)\s+(?P<c0>[0-9,]+\.\d{2})|(?P<a0>[0-9,]+\.\d{2})\s+(?P<e0>-))\s+(?P<b0>[0-9,]+\.\d{2})\s*$", j0)
