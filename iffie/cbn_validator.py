@@ -178,7 +178,34 @@ def validate_against_cbn_rules(
             if not _rule_matches_tier(rule, principal):
                 continue
             matched_any = True
-            cap = Decimal(rule.max_fee_ngn)
+            unit = (getattr(rule, "charging_unit", "PER_TRANSACTION") or "PER_TRANSACTION").upper()
+            ev_req = getattr(rule, "evidence_required", None)
+            msg_cnt_m = re.search(r"\b(\d+)\s*(?:SMS|MESSAGES?|ALERTS?)\b", desc_upper)
+
+            if unit == "PER_MESSAGE" and not msg_cnt_m:
+                req_note = ev_req or "Number of SMS alerts (denominator)"
+                findings.append(
+                    ForensicFinding(
+                        finding_type="CBN_RULE_CHECK",
+                        verification_status="INSUFFICIENT_EVIDENCE — Missing Denominator",
+                        tx_date_raw=rec.tx_date_raw,
+                        amount_ngn=rec.debit_ngn,
+                        rule_citation=f"{rule.circular_number} ({rule.source_citation})",
+                        evidence_detail=(
+                            f"Rule {rule.rule_id} caps charge at NGN {Decimal(rule.max_fee_ngn):.2f} PER_MESSAGE "
+                            f"on {tx_iso}, but statement narration lacks message count. Evidence required: {req_note}."
+                        ),
+                        source_file=rec.source_file,
+                        source_sha256=rec.source_sha256,
+                        page_no=rec.page_no,
+                        line_span=rec.line_span,
+                        raw_text=rec.raw_text,
+                    )
+                )
+                continue
+
+            multiplier = Decimal(msg_cnt_m.group(1)) if (unit == "PER_MESSAGE" and msg_cnt_m) else Decimal("1")
+            cap = (Decimal(rule.max_fee_ngn) * multiplier).quantize(Decimal("0.01"))
             if debit > cap:
                 proof6 = build_six_question_proof(rec, rule, tx_iso, debit, cap)
                 tier_note = f" (underlying principal NGN {principal:.2f})" if principal is not None else ""

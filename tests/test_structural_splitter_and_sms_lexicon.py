@@ -33,7 +33,7 @@ class TestStructuralSplitterAndSmsLexicon(unittest.TestCase):
         rec = CanonicalRecord(
             tx_date_raw="30-Mar-2026",
             value_date_raw="30-Mar-2026",
-            description="SMS NOTIFICATION CHARGE FOR NOVEMBER 2025",
+            description="SMS NOTIFICATION CHARGE (1 MESSAGE) FOR NOVEMBER 2025",
             debit_ngn="50.00",
             credit_ngn="0.00",
             running_balance_ngn="22426.62",
@@ -48,7 +48,7 @@ class TestStructuralSplitterAndSmsLexicon(unittest.TestCase):
             ocr_confidence=None,
             page_no=1,
             line_span="1-1",
-            raw_text="SMS NOTIFICATION CHARGE FOR NOVEMBER 2025",
+            raw_text="SMS NOTIFICATION CHARGE (1 MESSAGE) FOR NOVEMBER 2025",
             balance_check="PASS",
             normalized_category="FEE_OR_CHARGE",
         )

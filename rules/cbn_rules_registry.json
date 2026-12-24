@@ -7,6 +7,8 @@
     "effective_to": null,
     "max_fee_ngn": "4.00",
     "source_citation": "CBN Guide to Charges by Banks and Other Financial Institutions (Jan 2020), Sec. 10.6: SMS Alert max NGN 4.00 per message",
-    "approval_status": "APPROVED"
+    "approval_status": "APPROVED",
+    "charging_unit": "PER_MESSAGE",
+    "evidence_required": "Number of SMS alerts delivered during the billing period"
   }
 ]

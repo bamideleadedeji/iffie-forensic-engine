@@ -19,6 +19,8 @@ class CBNRule:
     approval_status: str = "PENDING"
     min_underlying_ngn: str = "0.00"
     max_underlying_ngn: str | None = None
+    charging_unit: str = "PER_TRANSACTION"
+    evidence_required: str | None = None
 
 def load_approved_rules(registry_path: str | Path, tx_date_iso: str) -> list[CBNRule]:
     p = Path(registry_path)
