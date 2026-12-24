@@ -14,7 +14,7 @@ from iffie.report_exporter import run_forensic_audit
 class TestChargingUnitsAndSlashDates(unittest.TestCase):
     def test_periodic_sms_without_message_count_emits_insufficient_evidence_not_false_refund(self) -> None:
         stmt = (
-            "06/May/2026 06/May/2026 2911676294 - SMS NOTIFICATION CHARGE FOR 2026 April 1ST-7TH April 2026 - NGN - 70.95 17,432.25\n"
+            "06/May/2026 07/May/2026 2913284842 - SMS NOTIFICATION CHARGE FOR 2026 APRIL 8TH-14TH APRIL 2026 - NGN - 6.45 14,425.80\n"
             "06/May/2026 07/May/2026 2915247261 - SMS NOTIFICATION CHARGE FOR 2026 April 15TH-21ST April 2026 - NGN - 32.25 14,393.55\n1\n"
         )
         rules = [{
