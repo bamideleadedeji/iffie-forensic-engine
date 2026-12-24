@@ -333,15 +333,22 @@ def _reconstruct_from_text_lines(
         if dash_pair_m:
             bal = _to_dec(dash_pair_m.group("bal_amt"))
             raw_amt = _to_dec(dash_pair_m.group("dr_amt") or dash_pair_m.group("cr_amt")) or Decimal("0.00")
-            if dash_pair_m.group("dr_amt"):
-                a, b = raw_amt, Decimal("0.00")
+            if learned_order == "CR_DR_BAL":
+                if dash_pair_m.group("dr_amt"):
+                    dr, cr = Decimal("0.00"), raw_amt
+                else:
+                    dr, cr = raw_amt, Decimal("0.00")
+                rules_used.extend(["DASH_ZERO_COLUMN_PAIR", "ORIENTATION_CR_DR_BAL"])
             else:
-                a, b = Decimal("0.00"), raw_amt
-            if bal is not None:
-                dr, cr, bal, learned_order, arith_rule = resolve_triplet_with_balance_arithmetic(
-                    a, b, bal, prev_bal, learned_order=learned_order
-                )
-                rules_used.extend(["DASH_ZERO_COLUMN_PAIR", arith_rule])
+                if dash_pair_m.group("dr_amt"):
+                    a, b = raw_amt, Decimal("0.00")
+                else:
+                    a, b = Decimal("0.00"), raw_amt
+                if bal is not None:
+                    dr, cr, bal, learned_order, arith_rule = resolve_triplet_with_balance_arithmetic(
+                        a, b, bal, prev_bal, learned_order=learned_order
+                    )
+                    rules_used.extend(["DASH_ZERO_COLUMN_PAIR", arith_rule])
             else:
                 dr, cr = a, b
                 rules_used.append("DASH_ZERO_COLUMN_PAIR")
