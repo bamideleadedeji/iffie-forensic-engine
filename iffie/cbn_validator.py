@@ -25,7 +25,7 @@ DATE_FORMATS = (
     "%d/%m/%y",
     "%d-%m-%y",
     "%d-%b-%Y",
-    "%d-%b-%y",
+    "%d-%b-%y", "%d/%b/%Y", "%d/%b/%y",
 )
 
 STATUTORY_KW_RE = re.compile(
