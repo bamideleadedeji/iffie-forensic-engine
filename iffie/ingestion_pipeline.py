@@ -349,9 +349,9 @@ def _reconstruct_from_text_lines(
                         a, b, bal, prev_bal, learned_order=learned_order
                     )
                     rules_used.extend(["DASH_ZERO_COLUMN_PAIR", arith_rule])
-            else:
-                dr, cr = a, b
-                rules_used.append("DASH_ZERO_COLUMN_PAIR")
+                else:
+                    dr, cr = a, b
+                    rules_used.append("DASH_ZERO_COLUMN_PAIR")
         elif explicit_matches:
             for m in explicit_matches:
                 tag = (m.group("pre") or m.group("suf") or "").upper()
