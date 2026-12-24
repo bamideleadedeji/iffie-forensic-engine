@@ -296,6 +296,19 @@ def _reconstruct_from_text_lines(
     out: list[CanonicalRecord] = []
     prev_bal: Decimal | None = None
     learned_order = "DR_CR_BAL"
+    # Universal 2-row accounting lookahead: infer CR_DR_BAL vs DR_CR_BAL from row 0->1 balance transition
+    if len(blocks) >= 2:
+        j0, j1 = " ".join(blocks[0][2]), " ".join(blocks[1][2])
+        m0 = re.search(r"(?:(?P<d0>-)\s+(?P<c0>[0-9,]+\.\d{2})|(?P<a0>[0-9,]+\.\d{2})\s+(?P<e0>-))\s+(?P<b0>[0-9,]+\.\d{2})\s*$", j0)
+        m1 = re.search(r"(?:(?P<d1>-)\s+(?P<c1>[0-9,]+\.\d{2})|(?P<a1>[0-9,]+\.\d{2})\s+(?P<e1>-))\s+(?P<b1>[0-9,]+\.\d{2})\s*$", j1)
+        if m0 and m1:
+            b0, b1 = _to_dec(m0.group("b0")), _to_dec(m1.group("b1"))
+            v1 = _to_dec(m1.group("a1") or m1.group("c1"))
+            if b0 is not None and b1 is not None and v1 is not None:
+                if m1.group("c1") and abs(b0 - v1 - b1) <= Decimal("0.01"):
+                    learned_order = "CR_DR_BAL"
+                elif m1.group("a1") and abs(b0 + v1 - b1) <= Decimal("0.01"):
+                    learned_order = "CR_DR_BAL"
 
     for l0, l1, blk in blocks:
         joined = " ".join(blk)
