@@ -38,12 +38,25 @@ CHANNEL_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("FEE_OR_TAX", ("FEE", "CHARGE", "COMMISSION", "VAT", "LEVY", "STAMP", "MAINTENANCE")),
 )
 
+CUSTOMER_ORIGIN_RE = re.compile(
+    r"(?:\bFIP:(?:MB|STL|WEM|GTB|ACC|UBA|FCM|IBT|KEY|ECO|MMB|PCM|PST|BMB|SCP|OPY|PGT|SBT):|\bUIP:MB:|\bFBNMOBILE:|\bBAP:CD/|\bONEBANK\s+TRANSFER\b|\bNIP\s+TRANSFER\s+TO\b|\bPOS\s+(?:TRAN|WDR)\b|\bATM\s+WITHDRAWAL\b)",
+    re.IGNORECASE,
+)
+
+def is_customer_initiated_transfer(description: str) -> bool:
+    upper = description.upper()
+    if any(k in upper for k in ("FIP CHARGES", "UPSL CHARGES", "ACCOUNT MAINTENANCE CHARGE", "CARD MAINTENANCE FEE", "SMS ALERT CHARGE", "SMS NOTIFICATION CHARGE")):
+        return False
+    return bool(CUSTOMER_ORIGIN_RE.search(upper))
+
 def classify_normalized_category(description: str, debit_ngn: str, credit_ngn: str) -> str:
     upper = description.upper()
     if any(k in upper for k in ("REVERSAL", "REV/", "RVSL")):
         return "REVERSAL"
     if any(k in upper for k in ("VAT", "VALUE ADDED TAX", "STAMP DUTY", "EMTL", "ELECTRONIC MONEY TRANSFER")):
         return "STATUTORY_LEVY"
+    if is_customer_initiated_transfer(upper):
+        return "TRANSFER" if "POS" not in upper and "ATM" not in upper else "CARD_OR_POS"
     if any(k in upper for k in ("FEE", "CHARGE", "SMS ALERT", "MAINTENANCE", "COMMISSION", "TOKEN")):
         return "FEE_OR_CHARGE"
     if any(k in upper for k in ("POS", "ATM", "CARD", "WEB")):

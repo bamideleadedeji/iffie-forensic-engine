@@ -55,6 +55,10 @@ def classify_rule_eligibility(rec: CanonicalRecord) -> tuple[str, str]:
     desc = rec.description.upper()
     norm_cat = getattr(rec, "normalized_category", "")
 
+    from iffie.ingestion_pipeline import is_customer_initiated_transfer
+    if is_customer_initiated_transfer(desc):
+        return "INELIGIBLE_NON_FEE", "Customer-initiated transfer/payment (customer memo excluded from bank fee rules)"
+
     if norm_cat == "STATUTORY_LEVY" or STATUTORY_KW_RE.search(desc):
         return "ELIGIBLE_STATUTORY_LEVY", "Statutory tax/levy (governed by Finance Act / Stamp Duties Act)"
 
