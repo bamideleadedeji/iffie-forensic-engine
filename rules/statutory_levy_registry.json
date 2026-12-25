@@ -1,5 +1,16 @@
 [
   {
+    "rule_id": "STAT-VAT-2018-001",
+    "statute_citation": "Value Added Tax Act (pre-Finance Act 2019): 5.0% VAT on taxable financial service fees",
+    "levy_type": "PERCENTAGE_ON_FEE",
+    "keyword_pattern": "VAT",
+    "effective_from": "2018-01-01",
+    "effective_to": "2020-01-31",
+    "rate_or_flat_ngn": "0.05",
+    "min_underlying_ngn": "0.00",
+    "approval_status": "APPROVED"
+  },
+  {
     "rule_id": "STAT-VAT-2020-001",
     "statute_citation": "Finance Act 2019 / Value Added Tax Act (Cap V1 LFN 2004): 7.5% VAT on taxable financial service fees",
     "levy_type": "PERCENTAGE_ON_FEE",

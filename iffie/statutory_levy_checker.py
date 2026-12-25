@@ -226,3 +226,17 @@ def set_levy_rule_status(registry_path: str | Path, rule_id: str, status: str) -
             p.write_text(json.dumps(items, indent=2) + "\n", encoding="utf-8")
             return item
     raise KeyError(f"Statutory Rule ID '{rule_id}' not found.")
+
+def resolve_effective_vat_rate(
+    tx_date_iso: str,
+    registry_path: str | Path = r"rules\statutory_levy_registry.json",
+) -> tuple[Decimal, str]:
+    """Looks up the approved statutory VAT rate effective on tx_date_iso (never hardcoded)."""
+    rules = load_approved_levy_rules(registry_path, tx_date_iso)
+    vat_rule = next(
+        (r for r in rules if r.levy_type == "PERCENTAGE_ON_FEE" and "VAT" in r.keyword_pattern.upper()),
+        None,
+    )
+    if vat_rule is None:
+        return Decimal("0.00"), "NONE"
+    return Decimal(vat_rule.rate_or_flat_ngn), f"{vat_rule.rule_id} ({vat_rule.statute_citation})"
