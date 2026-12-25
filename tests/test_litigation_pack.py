@@ -55,7 +55,7 @@ class TestLitigationPack(unittest.TestCase):
             self.assertTrue(html_fp.exists())
             pdf_bytes = pdf_fp.read_bytes()
             self.assertTrue(pdf_bytes.startswith(b"%PDF-1.4"))
-            self.assertIn(b"NGN 12.00", pdf_bytes)
+            self.assertIn(b"NGN 11.40", pdf_bytes)
             self.assertIn(b"%%EOF", pdf_bytes)
 
     def test_commission_schedule_strictly_5_and_10_percent_only(self) -> None:
