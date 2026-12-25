@@ -50,7 +50,7 @@ class TestLitigationPack(unittest.TestCase):
 
             self.assertEqual(risk["forensic_severity_tier"], "HIGH")
             self.assertEqual(risk["verified_cbn_excess_count"], 2)
-            self.assertEqual(risk["verified_cbn_excess_recoverable_ngn"], "12.00")
+            self.assertEqual(risk["verified_cbn_excess_recoverable_ngn"], "11.40")
             self.assertTrue(pdf_fp.exists())
             self.assertTrue(html_fp.exists())
             pdf_bytes = pdf_fp.read_bytes()

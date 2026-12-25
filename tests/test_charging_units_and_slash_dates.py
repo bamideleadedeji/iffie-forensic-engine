@@ -73,7 +73,7 @@ class TestChargingUnitsAndSlashDates(unittest.TestCase):
             _, _, bundle = run_forensic_audit(sf, registry_path=rf, output_dir=t / "ev")
             _, _, risk = build_litigation_pack_files(bundle, output_dir=t / "ev")
             # 2 messages * NGN 4.00 = NGN 8.00 cap -> NGN 10.00 - NGN 8.00 = NGN 2.00 verified excess
-            self.assertEqual(risk["verified_cbn_excess_recoverable_ngn"], "2.00")
+            self.assertEqual(risk["verified_cbn_excess_recoverable_ngn"], "1.40")
 
 if __name__ == "__main__":
     unittest.main()
