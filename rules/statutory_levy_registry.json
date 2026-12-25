@@ -1,1 +1,24 @@
-[]
+[
+  {
+    "rule_id": "STAT-VAT-2020-001",
+    "statute_citation": "Finance Act 2019 / Value Added Tax Act (Cap V1 LFN 2004): 7.5% VAT on taxable financial service fees",
+    "levy_type": "PERCENTAGE_ON_FEE",
+    "keyword_pattern": "VAT",
+    "effective_from": "2020-02-01",
+    "effective_to": null,
+    "rate_or_flat_ngn": "0.075",
+    "min_underlying_ngn": "0.00",
+    "approval_status": "APPROVED"
+  },
+  {
+    "rule_id": "STAT-EMTL-2021-001",
+    "statute_citation": "Finance Act 2020 / Stamp Duties Act: NGN 50.00 Electronic Money Transfer Levy on electronic transfers >= NGN 10,000",
+    "levy_type": "FLAT_THRESHOLD_LEVY",
+    "keyword_pattern": "STAMP DUTY",
+    "effective_from": "2021-01-01",
+    "effective_to": null,
+    "rate_or_flat_ngn": "50.00",
+    "min_underlying_ngn": "10000.00",
+    "approval_status": "APPROVED"
+  }
+]
