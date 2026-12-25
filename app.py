@@ -369,26 +369,47 @@ with tab_cross:
     )
     c_a, c_b, c_gap = st.columns([2, 2, 1])
     with c_a:
-        file_a = st.file_uploader("Statement A (Sender / Cashbook)", type=["csv", "tsv", "xlsx", "xls", "pdf", "png", "jpg", "jpeg", "tif", "tiff", "txt"], key="cross_file_a")
+        files_a = st.file_uploader(
+            "Statement A (Sender / Cashbook — select 1 or multiple monthly files)",
+            type=["csv", "tsv", "xlsx", "xls", "pdf", "png", "jpg", "jpeg", "tif", "tiff", "txt"],
+            accept_multiple_files=True,
+            key="cross_file_a",
+        )
     with c_b:
-        file_b = st.file_uploader("Statement B (Receiver / ERP Ledger)", type=["csv", "tsv", "xlsx", "xls", "pdf", "png", "jpg", "jpeg", "tif", "tiff", "txt"], key="cross_file_b")
+        files_b = st.file_uploader(
+            "Statement B (Receiver / ERP Ledger — select 1 or multiple monthly files)",
+            type=["csv", "tsv", "xlsx", "xls", "pdf", "png", "jpg", "jpeg", "tif", "tiff", "txt"],
+            accept_multiple_files=True,
+            key="cross_file_b",
+        )
     with c_gap:
         day_gap = st.number_input("Max Day Window (+/-)", min_value=0, max_value=14, value=2, step=1)
 
     if st.button("Run Cross-Statement Reconciliation", type="primary"):
-        if file_a is None or file_b is None:
-            st.warning("Upload both Statement A and Statement B first.")
+        if not files_a or not files_b:
+            st.warning("Upload at least one file for both Statement A and Statement B first.")
         else:
             try:
                 with tempfile.TemporaryDirectory() as tmp_d:
                     tr = Path(tmp_d)
-                    pa = tr / file_a.name
-                    pb = tr / file_b.name
-                    pa.write_bytes(file_a.getvalue())
-                    pb.write_bytes(file_b.getvalue())
-                    _, recs_a = ingest_document_to_ctl(pa, source_bank=file_a.name)
-                    _, recs_b = ingest_document_to_ctl(pb, source_bank=file_b.name)
-                    st.session_state["iffie_cross"] = reconcile_two_ledgers(recs_a, recs_b, max_day_gap=int(day_gap))
+                    batches_a = []
+                    for idx_a, fa in enumerate(files_a):
+                        pa = tr / f"A_{idx_a}_{fa.name}"
+                        pa.write_bytes(fa.getvalue())
+                        _, r_a = ingest_document_to_ctl(pa, source_bank=fa.name)
+                        batches_a.append((fa.name, r_a))
+                    batches_b = []
+                    for idx_b, fb in enumerate(files_b):
+                        pb = tr / f"B_{idx_b}_{fb.name}"
+                        pb.write_bytes(fb.getvalue())
+                        _, r_b = ingest_document_to_ctl(pb, source_bank=fb.name)
+                        batches_b.append((fb.name, r_b))
+                    merged_a = merge_statement_timelines(batches_a)["merged_records"] if len(batches_a) > 1 else batches_a[0][1]
+                    merged_b = merge_statement_timelines(batches_b)["merged_records"] if len(batches_b) > 1 else batches_b[0][1]
+                    cout = reconcile_two_ledgers(merged_a, merged_b, max_day_gap=int(day_gap))
+                    cout["statements_merged_a"] = len(batches_a)
+                    cout["statements_merged_b"] = len(batches_b)
+                    st.session_state["iffie_cross"] = cout
             except Exception as exc:
                 st.error(f"Cross-reconciliation halted cleanly: {exc}")
 
