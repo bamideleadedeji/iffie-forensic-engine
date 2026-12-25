@@ -402,8 +402,9 @@ with tab_cross:
                         pb = tr / f"B_{idx_b}_{fb.name}"
                         pb.write_bytes(fb.getvalue())
                         paths_b.append(pb)
-                    merged_a = merge_statements_timeline(paths_a)["merged_records"]
-                    merged_b = merge_statements_timeline(paths_b)["merged_records"]
+                    from iffie.ingestion_pipeline import CanonicalRecord
+                    merged_a = [CanonicalRecord(**{**d, "extraction_rules_applied": tuple(d["extraction_rules_applied"])}) for d in merge_statements_timeline(paths_a)["continuous_ctl"]]
+                    merged_b = [CanonicalRecord(**{**d, "extraction_rules_applied": tuple(d["extraction_rules_applied"])}) for d in merge_statements_timeline(paths_b)["continuous_ctl"]]
                     batches_a, batches_b = paths_a, paths_b
                     cout = reconcile_two_ledgers(merged_a, merged_b, max_day_gap=int(day_gap))
                     cout["statements_merged_a"] = len(batches_a)

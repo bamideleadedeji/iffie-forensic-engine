@@ -4,6 +4,7 @@ import tempfile
 import unittest
 
 from iffie.cross_reconciler import reconcile_two_ledgers
+from iffie.ingestion_pipeline import CanonicalRecord
 from iffie.timeline_merger import merge_statements_timeline
 
 class TestMultiStatementCrossReconciler(unittest.TestCase):
@@ -30,8 +31,8 @@ class TestMultiStatementCrossReconciler(unittest.TestCase):
             fa2.write_text(feb_a, encoding="utf-8")
             fb.write_text(q1_b, encoding="utf-8")
 
-            merged_a = merge_statements_timeline([fa1, fa2])["merged_records"]
-            merged_b = merge_statements_timeline([fb])["merged_records"]
+            merged_a = [CanonicalRecord(**{**d, "extraction_rules_applied": tuple(d["extraction_rules_applied"])}) for d in merge_statements_timeline([fa1, fa2])["continuous_ctl"]]
+            merged_b = [CanonicalRecord(**{**d, "extraction_rules_applied": tuple(d["extraction_rules_applied"])}) for d in merge_statements_timeline([fb])["continuous_ctl"]]
             res = reconcile_two_ledgers(merged_a, merged_b, max_day_gap=2)
             self.assertEqual(res["summary"]["matched_exact"], 2)
             self.assertEqual(res["summary"]["uncredited_outflows"], 0)
