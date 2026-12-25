@@ -13,8 +13,8 @@ from pathlib import Path
 from iffie.cbn_validator import parse_tx_date_iso
 
 def build_regulatory_knowledge_graph(
-    cbn_registry_path: str | Path = r"rules\cbn_rules_registry.json",
-    levy_registry_path: str | Path = r"rules\statutory_levy_registry.json",
+    cbn_registry_path: str | Path = Path("rules") / "cbn_rules_registry.json",
+    levy_registry_path: str | Path = Path("rules") / "statutory_levy_registry.json",
     graph_out_path: str | Path = r"rules\regulatory_knowledge_graph.json",
 ) -> dict[str, object]:
     """Builds a navigable regulatory graph linking circulars, fee categories, supersessions, and precedents."""
@@ -163,8 +163,8 @@ def classify_temporal_lifecycle(
 
 def resolve_active_regulatory_context(
     tx_date_iso: str,
-    cbn_registry_path: str | Path = r"rules\cbn_rules_registry.json",
-    levy_registry_path: str | Path = r"rules\statutory_levy_registry.json",
+    cbn_registry_path: str | Path = Path("rules") / "cbn_rules_registry.json",
+    levy_registry_path: str | Path = Path("rules") / "statutory_levy_registry.json",
 ) -> dict[str, object]:
     """Resolves the complete legal & tax environment in force on tx_date_iso (never by rule_id)."""
     from iffie.cbn_rules import load_approved_rules

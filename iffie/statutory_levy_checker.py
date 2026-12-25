@@ -55,7 +55,7 @@ def _is_statutory_deduction(desc: str) -> bool:
 
 def check_statutory_levies(
     records: list[CanonicalRecord],
-    registry_path: str | Path = r"rules\statutory_levy_registry.json",
+    registry_path: str | Path = Path("rules") / "statutory_levy_registry.json",
 ) -> list[ForensicFinding]:
     """Verifies VAT and EMTL/Stamp Duty debits against approved statutory rules."""
     findings: list[ForensicFinding] = []
@@ -229,7 +229,7 @@ def set_levy_rule_status(registry_path: str | Path, rule_id: str, status: str) -
 
 def resolve_effective_vat_rate(
     tx_date_iso: str,
-    registry_path: str | Path = r"rules\statutory_levy_registry.json",
+    registry_path: str | Path = Path("rules") / "statutory_levy_registry.json",
 ) -> tuple[Decimal, str]:
     """Looks up the approved statutory VAT rate effective on tx_date_iso (never hardcoded)."""
     rules = load_approved_levy_rules(registry_path, tx_date_iso)

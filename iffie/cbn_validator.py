@@ -127,7 +127,7 @@ def _rule_matches_tier(rule: CBNRule, principal: Decimal | None) -> bool:
 
 def validate_against_cbn_rules(
     records: list[CanonicalRecord],
-    registry_path: str | Path = r"rules\cbn_rules_registry.json",
+    registry_path: str | Path = Path("rules") / "cbn_rules_registry.json",
 ) -> list[ForensicFinding]:
     """Evaluates only ELIGIBLE_CBN_TARIFF transactions against approved, date-effective CBN rules."""
     findings: list[ForensicFinding] = []
