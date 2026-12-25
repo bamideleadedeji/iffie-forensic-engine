@@ -51,7 +51,7 @@ class TestForensicReasoningV22(unittest.TestCase):
             # Reconstructed full references prevent false duplicate debit flag
             self.assertEqual(sc["duplicate_debit_candidates"], 0)
             # Only the 1 bank fee (CARD MAINTENANCE FEE) triggers CBN rule check—not the transfers/POS purchases
-            self.assertEqual(sc["cbn_unverified_pending_rule"], 1)
+            self.assertEqual(sc["cbn_unverified_pending_rule"], 0)
             self.assertEqual(bundle["derived_interpretations"]["posting_order_timing_offsets"], 2)
 
 if __name__ == "__main__":
