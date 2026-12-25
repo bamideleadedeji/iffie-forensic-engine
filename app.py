@@ -392,20 +392,19 @@ with tab_cross:
             try:
                 with tempfile.TemporaryDirectory() as tmp_d:
                     tr = Path(tmp_d)
-                    batches_a = []
+                    paths_a: list[Path] = []
                     for idx_a, fa in enumerate(files_a):
                         pa = tr / f"A_{idx_a}_{fa.name}"
                         pa.write_bytes(fa.getvalue())
-                        _, r_a = ingest_document_to_ctl(pa, source_bank=fa.name)
-                        batches_a.append((fa.name, r_a))
-                    batches_b = []
+                        paths_a.append(pa)
+                    paths_b: list[Path] = []
                     for idx_b, fb in enumerate(files_b):
                         pb = tr / f"B_{idx_b}_{fb.name}"
                         pb.write_bytes(fb.getvalue())
-                        _, r_b = ingest_document_to_ctl(pb, source_bank=fb.name)
-                        batches_b.append((fb.name, r_b))
-                    merged_a = merge_monthly_statements(batches_a)["merged_records"] if len(batches_a) > 1 else batches_a[0][1]
-                    merged_b = merge_monthly_statements(batches_b)["merged_records"] if len(batches_b) > 1 else batches_b[0][1]
+                        paths_b.append(pb)
+                    merged_a = merge_statements_timeline(paths_a)["merged_records"]
+                    merged_b = merge_statements_timeline(paths_b)["merged_records"]
+                    batches_a, batches_b = paths_a, paths_b
                     cout = reconcile_two_ledgers(merged_a, merged_b, max_day_gap=int(day_gap))
                     cout["statements_merged_a"] = len(batches_a)
                     cout["statements_merged_b"] = len(batches_b)

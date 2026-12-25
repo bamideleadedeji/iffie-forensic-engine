@@ -4,8 +4,7 @@ import tempfile
 import unittest
 
 from iffie.cross_reconciler import reconcile_two_ledgers
-from iffie.ingestion_pipeline import ingest_document_to_ctl
-from iffie.timeline_merger import merge_monthly_statements
+from iffie.timeline_merger import merge_statements_timeline
 
 class TestMultiStatementCrossReconciler(unittest.TestCase):
     def test_merges_multiple_monthly_statements_a_and_reconciles_against_consolidated_b(self) -> None:
@@ -31,12 +30,9 @@ class TestMultiStatementCrossReconciler(unittest.TestCase):
             fa2.write_text(feb_a, encoding="utf-8")
             fb.write_text(q1_b, encoding="utf-8")
 
-            _, r_jan = ingest_document_to_ctl(fa1, source_bank="BANK_A_JAN")
-            _, r_feb = ingest_document_to_ctl(fa2, source_bank="BANK_A_FEB")
-            _, r_b = ingest_document_to_ctl(fb, source_bank="BANK_B_Q1")
-
-            merged_a = merge_monthly_statements([("jan_a.txt", r_jan), ("feb_a.txt", r_feb)])["merged_records"]
-            res = reconcile_two_ledgers(merged_a, r_b, max_day_gap=2)
+            merged_a = merge_statements_timeline([fa1, fa2])["merged_records"]
+            merged_b = merge_statements_timeline([fb])["merged_records"]
+            res = reconcile_two_ledgers(merged_a, merged_b, max_day_gap=2)
             self.assertEqual(res["summary"]["matched_exact"], 2)
             self.assertEqual(res["summary"]["uncredited_outflows"], 0)
 
