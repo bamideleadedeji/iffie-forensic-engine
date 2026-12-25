@@ -302,6 +302,12 @@ with tab_rules:
     st.subheader("Approval-Gated CBN Circular Registry")
     rules_data = json.loads(REGISTRY_PATH.read_text(encoding="utf-8")) if REGISTRY_PATH.exists() else []
     if rules_data:
+        from iffie.regulatory_graph import classify_temporal_lifecycle
+        for r_item in rules_data:
+            ef, et = str(r_item.get("effective_from", "")), r_item.get("effective_to")
+            r_item["temporal_lifecycle"] = classify_temporal_lifecycle(ef, str(et) if et else None)
+            r_item["effective_period"] = f"{ef} -> {et or 'PRESENT'}"
+        rules_data.sort(key=lambda r: (0 if r["temporal_lifecycle"] == "ACTIVE" else 1, r.get("effective_from", "")))
         st.dataframe(pd.DataFrame(rules_data), width="stretch")
         r_col1, r_col2, r_col3 = st.columns([2, 1, 1])
         with r_col1:
@@ -320,6 +326,12 @@ with tab_rules:
     st.subheader("Approval-Gated Statutory Levy Registry (EMTL / Stamp Duty & VAT)")
     levy_rules = json.loads(LEVY_REG_PATH.read_text(encoding="utf-8")) if LEVY_REG_PATH.exists() else []
     if levy_rules:
+        from iffie.regulatory_graph import classify_temporal_lifecycle
+        for l_item in levy_rules:
+            ef, et = str(l_item.get("effective_from", "")), l_item.get("effective_to")
+            l_item["temporal_lifecycle"] = classify_temporal_lifecycle(ef, str(et) if et else None)
+            l_item["effective_period"] = f"{ef} -> {et or 'PRESENT'}"
+        levy_rules.sort(key=lambda r: (0 if r["temporal_lifecycle"] == "ACTIVE" else 1, r.get("effective_from", "")))
         st.dataframe(pd.DataFrame(levy_rules), width="stretch")
         lc1, lc2, lc3 = st.columns([2, 1, 1])
         with lc1:

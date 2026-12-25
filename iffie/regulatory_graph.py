@@ -146,3 +146,39 @@ def explain_finding_decision_chain(
         "step_6_verdict": f"{ftype} -> {status}",
         "step_7_recommended_action": action,
     }
+from datetime import date as _dt_date
+
+def classify_temporal_lifecycle(
+    effective_from: str,
+    effective_to: str | None,
+    as_of_iso: str | None = None,
+) -> str:
+    """Classifies any CBN or statutory rule as ACTIVE, HISTORICAL, or SCHEDULED purely from dates."""
+    ref_iso = as_of_iso or _dt_date.today().isoformat()
+    if ref_iso < effective_from:
+        return "SCHEDULED"
+    if effective_to and ref_iso > effective_to:
+        return "HISTORICAL"
+    return "ACTIVE"
+
+def resolve_active_regulatory_context(
+    tx_date_iso: str,
+    cbn_registry_path: str | Path = r"rules\cbn_rules_registry.json",
+    levy_registry_path: str | Path = r"rules\statutory_levy_registry.json",
+) -> dict[str, object]:
+    """Resolves the complete legal & tax environment in force on tx_date_iso (never by rule_id)."""
+    from iffie.cbn_rules import load_approved_rules
+    from iffie.statutory_levy_checker import load_approved_levy_rules, resolve_effective_vat_rate
+
+    cbn_active = load_approved_rules(cbn_registry_path, tx_date_iso)
+    levy_active = load_approved_levy_rules(levy_registry_path, tx_date_iso)
+    vat_rate, vat_citation = resolve_effective_vat_rate(tx_date_iso, levy_registry_path)
+    return {
+        "tx_date_iso": tx_date_iso,
+        "active_cbn_rule_count": len(cbn_active),
+        "active_levy_rule_count": len(levy_active),
+        "vat_rate": str(vat_rate),
+        "vat_citation": vat_citation,
+        "active_cbn_categories": sorted({r.charge_category for r in cbn_active}),
+        "active_levy_types": sorted({r.levy_type for r in levy_active}),
+    }
