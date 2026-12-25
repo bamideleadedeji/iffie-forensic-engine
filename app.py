@@ -404,8 +404,8 @@ with tab_cross:
                         pb.write_bytes(fb.getvalue())
                         _, r_b = ingest_document_to_ctl(pb, source_bank=fb.name)
                         batches_b.append((fb.name, r_b))
-                    merged_a = merge_statement_timelines(batches_a)["merged_records"] if len(batches_a) > 1 else batches_a[0][1]
-                    merged_b = merge_statement_timelines(batches_b)["merged_records"] if len(batches_b) > 1 else batches_b[0][1]
+                    merged_a = merge_monthly_statements(batches_a)["merged_records"] if len(batches_a) > 1 else batches_a[0][1]
+                    merged_b = merge_monthly_statements(batches_b)["merged_records"] if len(batches_b) > 1 else batches_b[0][1]
                     cout = reconcile_two_ledgers(merged_a, merged_b, max_day_gap=int(day_gap))
                     cout["statements_merged_a"] = len(batches_a)
                     cout["statements_merged_b"] = len(batches_b)
