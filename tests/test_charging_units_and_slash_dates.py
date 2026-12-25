@@ -45,7 +45,7 @@ class TestChargingUnitsAndSlashDates(unittest.TestCase):
             _, _, risk = build_litigation_pack_files(bundle, output_dir=t / "ev")
             self.assertEqual(risk["verified_cbn_excess_recoverable_ngn"], "0.00")
             statuses = [f["verification_status"] for f in bundle["forensic_findings"]]
-            self.assertTrue(any(s.startswith("INSUFFICIENT_EVIDENCE") for s in statuses))
+            self.assertTrue(any(s.startswith("LEGALLY_INDETERMINATE") for s in statuses))
 
     def test_explicit_message_count_verifies_per_message_excess_accurately(self) -> None:
         stmt = (

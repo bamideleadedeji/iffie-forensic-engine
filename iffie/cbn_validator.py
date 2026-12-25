@@ -33,7 +33,7 @@ STATUTORY_KW_RE = re.compile(
     re.IGNORECASE,
 )
 BANK_FEE_KW_RE = re.compile(
-    r"\b(?:SMS\s+ALERT|MAINTENANCE\s+FEE|CARD\s+MAINTENANCE|ACCOUNT\s+MAINTENANCE|COMMISSION|COT|SERVICE\s+CHARGE|BANK\s+CHARGE|TRANSFER\s+FEE|NIP\s+FEE|ISSUANCE\s+FEE|STATEMENT\s+FEE)\b",
+    r"\b(?:SMS\s+ALERT|MAINTENANCE\s+FEE|CARD\s+MAINTENANCE|ACCOUNT\s+MAINTENANCE|COMMISSION|COT|SERVICE\s+CHARGES?|BANK\s+CHARGES?|UPSL\s+CHARGES?|FIP\s+CHARGES?|TRANSFER\s+FEE|NIP\s+FEE|ISSUANCE\s+FEE|STATEMENT\s+FEE)\b",
     re.IGNORECASE,
 )
 
@@ -161,7 +161,7 @@ def validate_against_cbn_rules(
             findings.append(
                 ForensicFinding(
                     finding_type="CBN_RULE_CHECK",
-                    verification_status="UNVERIFIED — Pending Approved CBN Rule",
+                    verification_status="LEGALLY_INDETERMINATE — Pending Approved CBN Rule",
                     tx_date_raw=rec.tx_date_raw,
                     amount_ngn=rec.debit_ngn,
                     rule_citation="NONE_APPROVED_FOR_DATE",
@@ -197,7 +197,7 @@ def validate_against_cbn_rules(
                 findings.append(
                     ForensicFinding(
                         finding_type="CBN_RULE_CHECK",
-                        verification_status="INSUFFICIENT_EVIDENCE — Missing Denominator",
+                        verification_status="LEGALLY_INDETERMINATE — Missing Denominator (INSUFFICIENT_EVIDENCE)",
                         tx_date_raw=rec.tx_date_raw,
                         amount_ngn=rec.debit_ngn,
                         rule_citation=f"{rule.circular_number} ({rule.source_citation})",
@@ -285,7 +285,7 @@ def validate_against_cbn_rules(
             findings.append(
                 ForensicFinding(
                     finding_type="CBN_RULE_CHECK",
-                    verification_status="UNVERIFIED — Pending Approved CBN Rule",
+                    verification_status="LEGALLY_INDETERMINATE — Pending Approved CBN Rule",
                     tx_date_raw=rec.tx_date_raw,
                     amount_ngn=rec.debit_ngn,
                     rule_citation="NO_CATEGORY_OR_TIER_MATCH",

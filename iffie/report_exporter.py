@@ -82,7 +82,7 @@ def run_forensic_audit(
     total_credits = sum(Decimal(r.credit_ngn) for r in records)
     pass_count = sum(1 for r in records if r.balance_check == "PASS")
     unverified_cbn = sum(
-        1 for f in cbn_findings if f.verification_status.startswith("UNVERIFIED")
+        1 for f in cbn_findings if (f.verification_status.startswith("UNVERIFIED") or f.verification_status.startswith("LEGALLY_INDETERMINATE"))
     )
     excess_cbn = sum(
         1 for f in cbn_findings if f.finding_type == "EXCESS_CHARGE_CANDIDATE"

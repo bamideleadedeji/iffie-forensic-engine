@@ -65,7 +65,7 @@ def compute_forensic_risk_summary(bundle: dict[str, object]) -> dict[str, object
             duplicate_candidate_ngn += amt
         elif ftype == "RECURRING_DEDUCTION_PATTERN":
             recurring_count += 1
-        elif ftype == "CBN_RULE_CHECK" and status.startswith("UNVERIFIED"):
+        elif ftype == "CBN_RULE_CHECK" and (status.startswith("UNVERIFIED") or status.startswith("LEGALLY_INDETERMINATE")):
             unverified_cbn_count += 1
 
     balance_break_discrepancy_ngn = abs(net_unresolved_ledger_diff_signed)

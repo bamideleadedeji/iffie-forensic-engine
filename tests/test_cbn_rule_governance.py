@@ -46,7 +46,7 @@ class TestCbnRuleGovernance(unittest.TestCase):
             _, records = ingest_document_to_ctl(stmt_fp)
             findings = validate_against_cbn_rules(records, registry_path=reg_fp)
             self.assertEqual(len(findings), 1)
-            self.assertEqual(findings[0].verification_status, "UNVERIFIED — Pending Approved CBN Rule")
+            self.assertEqual(findings[0].verification_status, "LEGALLY_INDETERMINATE — Pending Approved CBN Rule")
 
     def test_approved_in_window_rule_flags_excess_debit(self) -> None:
         raw_stmt = (
