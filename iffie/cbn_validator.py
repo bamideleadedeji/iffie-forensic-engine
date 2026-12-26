@@ -125,6 +125,21 @@ def _rule_matches_tier(rule: CBNRule, principal: Decimal | None) -> bool:
         return False
     return True
 
+def resolve_canonical_fee_concept(
+    raw_narration: str,
+    lexicon_path: str | Path = Path("rules") / "regulatory_concept_lexicon.json",
+) -> str:
+    """Translates bank-specific fee narrations into canonical CBN concepts via configurable JSON (evidence untouched)."""
+    upper = raw_narration.upper()
+    lp = Path(lexicon_path)
+    if lp.exists():
+        mapping = json.loads(lp.read_text(encoding="utf-8"))
+        for canonical_concept, aliases in mapping.items():
+            for alias in sorted(aliases, key=len, reverse=True):
+                pat = r"\b" + re.escape(alias.upper()).replace(r"\ ", r"\s+") + r"\b"
+                upper = re.sub(pat, canonical_concept.upper(), upper)
+    return upper
+
 def validate_against_cbn_rules(
     records: list[CanonicalRecord],
     registry_path: str | Path = Path("rules") / "cbn_rules_registry.json",
@@ -175,24 +190,11 @@ def validate_against_cbn_rules(
             )
             continue
 
-        desc_upper = re.sub(
-            r"\b(?:SMS\s+NOTIFICATION\s+CHARGE|TEXT\s+ALERT\s+CHARGE|ACCOUNT\s+ALERT\s+CHARGE|SMS\s+ALERT)\b",
-            "SMS ALERT CHARGE",
-            rec.description.upper(),
-        )
-        desc_upper = re.sub(
-            r"\b(?:FIP\s+CHARGES?|NIP\s+(?:TRANSFER\s+)?(?:FEE|CHARGES?)|ELECTRONIC\s+(?:FUNDS\s+)?TRANSFER\s+(?:FEE|CHARGES?)|TRANSFER\s+COMMISSION)\b",
-            "ELECTRONIC FUNDS TRANSFER",
-            desc_upper,
-        )
+        desc_upper = resolve_canonical_fee_concept(rec.description)
         principal = _find_underlying_principal(rec, idx, records)
         matched_any = False
         for rule in active_rules:
-            rule_cat_norm = re.sub(
-                r"\b(?:FIP\s+CHARGES?|NIP\s+(?:TRANSFER\s+)?(?:FEE|CHARGES?)|ELECTRONIC\s+(?:FUNDS\s+)?TRANSFER\s+(?:FEE|CHARGES?)|TRANSFER\s+COMMISSION)\b",
-                "ELECTRONIC FUNDS TRANSFER",
-                rule.charge_category.upper(),
-            )
+            rule_cat_norm = resolve_canonical_fee_concept(rule.charge_category)
             if rule_cat_norm not in desc_upper:
                 continue
             if not _rule_matches_tier(rule, principal):
