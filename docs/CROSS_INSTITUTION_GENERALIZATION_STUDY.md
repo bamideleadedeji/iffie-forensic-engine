@@ -17,3 +17,15 @@
 | **4** | **Access Bank** | *Pending Upload* | — | — | — | — | — | *Expected: No* | — | — |
 | **5** | **Zenith Bank** | *Pending Upload* | — | — | — | — | — | *Expected: No* | — | *Target: `5` — Broad Generalization* |
 | **6** | **UBA / Moniepoint / OPay** | *Pending Upload* | — | — | — | — | — | *Expected: No* | — | — |
+
+---
+
+## 2. High-Volume Multi-Year Stress Test (`01-Jan-2022 To 31-Dec-2024`, Same Frozen Build `architecture-freeze-v2.2-canonical`)
+- **Document SHA-256:** `60111ee233418b0ce74d994fc51ef7f5fee918bd8fd71c7f2a40a2e8863b9bb9`
+- **Statement Period:** `01-Jan-2022 To 31-Dec-2024` (`36` consecutive months)
+- **CTL Transactions Reconstructed:** `3,115` (`100.0%` parser completeness)
+- **Balance Continuity:** `3,021 / 3,022` anchored transactions verified (`99.97%`); bridges directly into the `2025–2026` statement (`NGN 85,861.07` closing 31-Dec-2024 == `NGN 85,861.07` opening 2025, forming a **53-month continuous `3,795`-row corporate timeline**)
+- **Eligible Fee / Levy Events Screened:** `953`
+- **False Refund Claims / Duplicate False Positives:** `0` (`NGN 0.00`)
+- **Core Code Changed:** `No` (`0` modifications)
+- **Cumulative Validated Corpus:** `4,355` real CTL transactions (`560` Sterling + `680` First Bank 2025–2026 + `3,115` First Bank 2022–2024)
