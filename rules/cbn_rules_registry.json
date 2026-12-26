@@ -16,7 +16,7 @@
   {
     "rule_id": "CBN-NIP-2020-T1",
     "circular_number": "FPR/DIR/GEN/CIR/07/042",
-    "charge_category": "FIP CHARGES",
+    "charge_category": "ELECTRONIC FUNDS TRANSFER",
     "effective_from": "2020-01-01",
     "effective_to": null,
     "max_fee_ngn": "10.00",
@@ -30,7 +30,7 @@
   {
     "rule_id": "CBN-NIP-2020-T2",
     "circular_number": "FPR/DIR/GEN/CIR/07/042",
-    "charge_category": "FIP CHARGES",
+    "charge_category": "ELECTRONIC FUNDS TRANSFER",
     "effective_from": "2020-01-01",
     "effective_to": null,
     "max_fee_ngn": "25.00",
@@ -44,7 +44,7 @@
   {
     "rule_id": "CBN-NIP-2020-T3",
     "circular_number": "FPR/DIR/GEN/CIR/07/042",
-    "charge_category": "FIP CHARGES",
+    "charge_category": "ELECTRONIC FUNDS TRANSFER",
     "effective_from": "2020-01-01",
     "effective_to": null,
     "max_fee_ngn": "50.00",

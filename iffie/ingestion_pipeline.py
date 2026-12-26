@@ -39,13 +39,13 @@ CHANNEL_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
 )
 
 CUSTOMER_ORIGIN_RE = re.compile(
-    r"(?:\bFIP:(?:MB|STL|WEM|GTB|ACC|UBA|FCM|IBT|KEY|ECO|MMB|PCM|PST|BMB|SCP|OPY|PGT|SBT):|\bUIP:MB:|\bFBNMOBILE:|\bBAP:CD/|\bONEBANK\s+TRANSFER\b|\bNIP\s+TRANSFER\s+TO\b|\bPOS\s+(?:TRAN|WDR)\b|\bATM\s+WITHDRAWAL\b)",
+    r"(?:\b[A-Z]{3}:[A-Z]{2}:|\b[A-Z]{3}:[A-Z]{2}/|\bFROM\s+[A-Z0-9\s\.]{3,40}\s+TO\s+[A-Z0-9]|\b(?:NIP|MOBILE|APP|WEB|ONLINE)\s+TRANSFER\s+TO\b|\bPOS\s+(?:PURCHASE|TRAN|WDR)\b|\bATM\s+WITHDRAWAL\b)",
     re.IGNORECASE,
 )
 
 def is_customer_initiated_transfer(description: str) -> bool:
     upper = description.upper()
-    if any(k in upper for k in ("FIP CHARGES", "UPSL CHARGES", "ACCOUNT MAINTENANCE CHARGE", "CARD MAINTENANCE FEE", "SMS ALERT CHARGE", "SMS NOTIFICATION CHARGE")):
+    if re.search(r"\b(?:ACCOUNT\s+MAINTENANCE|CARD\s+MAINTENANCE|SMS\s+(?:ALERT|NOTIFICATION)|TRANSFER\s+FEE|NIP\s+CHARGE|FIP\s+CHARGE|UPSL\s+CHARGE)\b", upper):
         return False
     return bool(CUSTOMER_ORIGIN_RE.search(upper))
 
