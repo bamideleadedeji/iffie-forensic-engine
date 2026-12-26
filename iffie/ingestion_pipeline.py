@@ -39,7 +39,7 @@ CHANNEL_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
 )
 
 CUSTOMER_ORIGIN_RE = re.compile(
-    r"(?:\b[A-Z]{3,15}:[A-Z]{2,}(?::|/)|\bFROM\s+[A-Z0-9\s\.]{3,40}\s+TO\s+[A-Z0-9]|\b(?:NIP|MOBILE|APP|WEB|ONLINE)\s+TRANSFER\s+TO\b|\bPOS\s+(?:PURCHASE|TRAN|WDR)\b|\bATM\s+WITHDRAWAL\b)",
+    r"(?:\b[A-Z]{3,15}:[A-Z0-9\s\.\-]{2,45}(?::|/)|\bFROM\s+[A-Z0-9\s\.]{3,40}\s+TO\s+[A-Z0-9]|\b(?:NIP|MOBILE|APP|WEB|ONLINE)\s+TRANSFER\s+TO\b|\bPOS\s+(?:PURCHASE|TRAN|WDR)\b|\bATM\s+WITHDRAWAL\b)",
     re.IGNORECASE,
 )
 
