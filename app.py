@@ -403,6 +403,7 @@ with tab_cross:
                         pb.write_bytes(fb.getvalue())
                         paths_b.append(pb)
                     from iffie.ingestion_pipeline import CanonicalRecord
+                    from iffie.timeline_merger import merge_statements_timeline
                     merged_a = [CanonicalRecord(**{**d, "extraction_rules_applied": tuple(d["extraction_rules_applied"])}) for d in merge_statements_timeline(paths_a)["continuous_ctl"]]
                     merged_b = [CanonicalRecord(**{**d, "extraction_rules_applied": tuple(d["extraction_rules_applied"])}) for d in merge_statements_timeline(paths_b)["continuous_ctl"]]
                     batches_a, batches_b = paths_a, paths_b
