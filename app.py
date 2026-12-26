@@ -417,11 +417,13 @@ with tab_cross:
     if "iffie_cross" in st.session_state:
         cout = st.session_state["iffie_cross"]
         cs = cout["summary"]
-        k1, k2, k3, k4 = st.columns(4)
+        k1, k2, k3, k4, k5, k6 = st.columns(6)
         k1.metric("Matched Exact", cs["matched_exact"])
-        k2.metric("Split Credit Candidates", cs["split_credit_candidates"])
+        k2.metric("Split Credits", cs["split_credit_candidates"])
         k3.metric("Uncredited Outflows", cs["uncredited_outflows"])
-        k4.metric("Uncredited Total (NGN)", f"NGN {cs['uncredited_total_ngn']}")
+        k4.metric("Outside Stmt B Period", cs.get("outside_statement_b_period", 0))
+        k5.metric("Third-Party / Fee Debits", cs.get("third_party_or_fee_debits", 0))
+        k6.metric("Uncredited Total (NGN)", f"NGN {cs['uncredited_total_ngn']}")
         st.download_button("Download Cross-Reconciliation JSON", data=json.dumps(cout, indent=2).encode("utf-8"), file_name="iffie_cross_reconciliation.json", mime="application/json")
         if cout["reconciliation_items"]:
             st.dataframe(pd.DataFrame(cout["reconciliation_items"]), width="stretch")

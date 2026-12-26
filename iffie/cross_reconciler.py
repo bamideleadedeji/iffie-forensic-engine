@@ -32,6 +32,16 @@ def _day_diff(iso_a, iso_b):
 def _extract_identity_tokens(text):
     return {w for w in re.findall(r"[A-Z]{4,}", text.upper()) if w not in STOP_TOKENS}
 
+def _extract_recipient_tokens(text):
+    upper = text.upper()
+    m = re.search(r"\bTO\s+([A-Z0-9\s\.\-]{3,80})", upper)
+    if m:
+        recip_part = re.split(r"\b(?:REF|SAVING|SAVINGS|GIFT|GIFTS|LOAN|BILL|STAMP|NGN|PAYREF)\b|\(|\d{2}[-/]\w{3}[-/]\d{4}", m.group(1))[0]
+        toks = _extract_identity_tokens(recip_part)
+        if toks:
+            return toks
+    return _extract_identity_tokens(upper)
+
 def _infer_counterparty_tokens(records_a, records_b):
     counts = Counter()
     for r in records_b:
@@ -120,7 +130,8 @@ def reconcile_two_ledgers(records_a, records_b, max_day_gap=2, max_split_parts=3
             results.append(CrossMatchResult("SPLIT_CREDIT_CANDIDATE", ra.tx_date_raw, f"{amt:.2f}", ra.reference, ra.description, ra.source_file, ra.source_sha256, loc_a, lbls, f"Split into {len(combo_hit)} credits summing to NGN {amt:.2f}."))
             continue
 
-        if ra.normalized_category in ("FEE_OR_CHARGE", "STATUTORY_LEVY", "CARD_OR_POS") or (bool(b_ident) and bool(toks_a) and not bool(toks_a & b_ident)):
+        recip_a = _extract_recipient_tokens(ra.description)
+        if ra.normalized_category in ("FEE_OR_CHARGE", "STATUTORY_LEVY", "CARD_OR_POS") or (bool(b_ident) and bool(recip_a) and not bool(recip_a & b_ident)):
             third_cnt += 1
             results.append(CrossMatchResult("THIRD_PARTY_OR_FEE_DEBIT", ra.tx_date_raw, f"{amt:.2f}", ra.reference, ra.description, ra.source_file, ra.source_sha256, loc_a, (), "Fee, levy, POS purchase, or third-party transfer not addressed to Statement B."))
             continue
