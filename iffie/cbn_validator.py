@@ -188,7 +188,12 @@ def validate_against_cbn_rules(
         principal = _find_underlying_principal(rec, idx, records)
         matched_any = False
         for rule in active_rules:
-            if rule.charge_category.upper() not in desc_upper:
+            rule_cat_norm = re.sub(
+                r"\b(?:FIP\s+CHARGES?|NIP\s+(?:TRANSFER\s+)?(?:FEE|CHARGES?)|ELECTRONIC\s+(?:FUNDS\s+)?TRANSFER\s+(?:FEE|CHARGES?)|TRANSFER\s+COMMISSION)\b",
+                "ELECTRONIC FUNDS TRANSFER",
+                rule.charge_category.upper(),
+            )
+            if rule_cat_norm not in desc_upper:
                 continue
             if not _rule_matches_tier(rule, principal):
                 continue
