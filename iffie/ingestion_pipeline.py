@@ -286,10 +286,25 @@ def _reconstruct_from_text_lines(
     start_idx: int | None = None
     buf: list[str] = []
 
+    from iffie.layout_classifier import (
+        StatementLayoutClass,
+        build_balance_indicator_pair_regex,
+        classify_statement_layout,
+        extract_metadata_opening_balance,
+        infer_debit_credit_from_evidence,
+        is_pre_ledger_metadata_block,
+        normalize_balance_sign,
+    )
+
+    pair_ind_re = build_balance_indicator_pair_regex()
+    PRINT_TIMESTAMP_LINE_RE = re.compile(r"^\d{1,2}/\d{1,2}/\d{2,4},\s*\d{1,2}:\d{2}\s*(?:AM|PM)?$", re.IGNORECASE)
+
     for idx, s in enumerate(clean_lines, start=1):
+        if PRINT_TIMESTAMP_LINE_RE.match(s.strip()):
+            continue
         if DATE_RE.search(s):
             buf_joined = " ".join(buf)
-            has_explicit = bool(DR_CR_RE.search(buf_joined)) or bool(BAL_RE.search(buf_joined))
+            has_explicit = bool(DR_CR_RE.search(buf_joined)) or bool(BAL_RE.search(buf_joined)) or bool(pair_ind_re.search(buf_joined))
             has_triplet = len(BARE_DEC_RE.findall(buf_joined)) >= 3
             has_dash_pair = bool(re.search(r"(?:^|\s)-\s+[0-9,]+\.\d{2}\s+[0-9,]+\.\d{2}|[0-9,]+\.\d{2}\s+-\s+[0-9,]+\.\d{2}", buf_joined)) and len(BARE_DEC_RE.findall(buf_joined)) >= 2
             if buf and start_idx is not None and (has_explicit or has_triplet or has_dash_pair):
@@ -305,6 +320,9 @@ def _reconstruct_from_text_lines(
             buf.append(s)
     if buf and start_idx is not None:
         blocks.append((start_idx, len(clean_lines), buf))
+
+    layout_info = classify_statement_layout([" ".join(b[2]) for b in blocks])
+    layout_tag = f"LAYOUT_CLASS:{layout_info.layout_class.value}"
 
     out: list[CanonicalRecord] = []
     prev_bal: Decimal | None = None
@@ -339,8 +357,14 @@ def _reconstruct_from_text_lines(
                 elif m1.group("a1") and abs(b0 + v1 - b1) <= Decimal("0.01"):
                     learned_order = "CR_DR_BAL"
 
-    for l0, l1, blk in blocks:
+    for b_idx, (l0, l1, blk) in enumerate(blocks):
         joined = " ".join(blk)
+        if is_pre_ledger_metadata_block(joined, has_emitted_transactions=bool(out)):
+            meta_obal = extract_metadata_opening_balance(joined)
+            if meta_obal is not None:
+                prev_bal = meta_obal
+            continue
+
         dates = [m.group("dt") for m in DATE_RE.finditer(joined)]
         if not dates:
             continue
@@ -352,14 +376,36 @@ def _reconstruct_from_text_lines(
 
         dr = Decimal("0.00")
         cr = Decimal("0.00")
-        rules_used: list[str] = ["DATE_ANCHOR_GROUPING"]
+        rules_used: list[str] = [layout_tag, "DATE_ANCHOR_GROUPING"]
         explicit_matches = list(DR_CR_RE.finditer(joined))
+        pair_ind_m = pair_ind_re.search(joined)
         dash_pair_m = re.search(
             r"(?:(?P<dash_dr>-)\s+(?P<cr_amt>[0-9,]+\.\d{2})|(?P<dr_amt>[0-9,]+\.\d{2})\s+(?P<dash_cr>-))\s+(?P<bal_amt>[0-9,]+\.\d{2})(?:\s+\d{1,3}|\s+[A-Za-z].*)?$",
             joined,
         )
 
-        if dash_pair_m:
+        if pair_ind_m and not dash_pair_m:
+            raw_tx = _to_dec(pair_ind_m.group("amt1")) or Decimal("0.00")
+            raw_bal = _to_dec(pair_ind_m.group("amt2"))
+            bal = normalize_balance_sign(raw_bal, pair_ind_m.group("bsign")) if raw_bal is not None else None
+            next_amt: Decimal | None = None
+            next_bal: Decimal | None = None
+            if b_idx + 1 < len(blocks):
+                nm = pair_ind_re.search(" ".join(blocks[b_idx + 1][2]))
+                if nm:
+                    next_amt = _to_dec(nm.group("amt1"))
+                    nb_raw = _to_dec(nm.group("amt2"))
+                    next_bal = normalize_balance_sign(nb_raw, nm.group("bsign")) if nb_raw is not None else None
+            dr, cr, inf_rule = infer_debit_credit_from_evidence(
+                raw_amount=raw_tx,
+                running_balance=bal,
+                prev_balance=prev_bal,
+                next_amount=next_amt,
+                next_balance=next_bal,
+                narration_text=joined,
+            )
+            rules_used.extend(["TWO_NUMERIC_WITH_BALANCE_INDICATOR", inf_rule])
+        elif dash_pair_m:
             bal = _to_dec(dash_pair_m.group("bal_amt"))
             raw_amt = _to_dec(dash_pair_m.group("dr_amt") or dash_pair_m.group("cr_amt")) or Decimal("0.00")
             if learned_order == "CR_DR_BAL":

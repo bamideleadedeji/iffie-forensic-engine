@@ -1,0 +1,4 @@
+{
+  "CREDIT_BALANCE_MARKERS": ["CR", "C R", "CREDIT", "+"],
+  "DEBIT_BALANCE_MARKERS": ["DR", "D R", "DEBIT", "-"]
+}
