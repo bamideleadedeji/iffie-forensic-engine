@@ -203,3 +203,12 @@ def infer_debit_credit_from_evidence(
 
     # Tier 6: Unknown
     return Decimal("0.00"), Decimal("0.00"), "TIER6_UNKNOWN_POLARITY"
+
+def is_post_ledger_metadata_line(line_text: str) -> bool:
+    """Identifies trailing summary/footer metadata lines by structural role (zero bank names)."""
+    upper = line_text.strip().upper()
+    if re.match(r"^CLOSING\s+BALANCE\s*:?\s*[0-9,]+\.\d{2}", upper):
+        return True
+    if re.match(r"^(?:STATEMENT\s+PRINTED\s+ON|GENERATED\s+BY|PAGE\s+\d+\s+OF\s+\d+)\b", upper):
+        return True
+    return False

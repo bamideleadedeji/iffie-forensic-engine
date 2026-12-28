@@ -273,6 +273,7 @@ def _reconstruct_from_text_lines(
     page_no: int = 1,
     source_bank: str = "UNSPECIFIED",
     ocr_confidence: float | None = None,
+    initial_prev_bal: Decimal | None = None,
 ) -> list[CanonicalRecord]:
     clean_lines = [ln.strip() for ln in lines if _classify_ocr_line_role(ln) == "CONTENT"]
 
@@ -294,6 +295,7 @@ def _reconstruct_from_text_lines(
         extract_metadata_opening_balance,
         infer_debit_credit_from_evidence,
         is_pre_ledger_metadata_block,
+        is_post_ledger_metadata_line,
         normalize_balance_sign,
     )
 
@@ -301,7 +303,7 @@ def _reconstruct_from_text_lines(
     PRINT_TIMESTAMP_LINE_RE = re.compile(r"^\d{1,2}/\d{1,2}/\d{2,4},\s*\d{1,2}:\d{2}\s*(?:AM|PM)?$", re.IGNORECASE)
 
     for idx, s in enumerate(clean_lines, start=1):
-        if PRINT_TIMESTAMP_LINE_RE.match(s.strip()):
+        if PRINT_TIMESTAMP_LINE_RE.match(s.strip()) or is_post_ledger_metadata_line(s):
             continue
         if DATE_RE.search(s):
             buf_joined = " ".join(buf)
@@ -328,7 +330,8 @@ def _reconstruct_from_text_lines(
     layout_tag = f"LAYOUT_CLASS:{layout_info.layout_class.value}"
 
     out: list[CanonicalRecord] = []
-    prev_bal: Decimal | None = extract_metadata_opening_balance(" ".join(pre_ledger_lines)) if pre_ledger_lines else None
+    meta_obal = extract_metadata_opening_balance(" ".join(pre_ledger_lines)) if pre_ledger_lines else None
+    prev_bal: Decimal | None = meta_obal if meta_obal is not None else initial_prev_bal
     learned_order = "DR_CR_BAL"
     # Universal 2-row accounting lookahead: infer CR_DR_BAL vs DR_CR_BAL from row 0->1 balance transition
     if any(re.search(r"[0-9,]+\.\d{2}\s+-\s+[0-9,]+\.\d{2}", " ".join(b[2])) for b in blocks):
@@ -589,15 +592,28 @@ def ingest_document_to_ctl(
         from pypdf import PdfReader
         reader = PdfReader(str(p))
         records: list[CanonicalRecord] = []
+        running_prev: Decimal | None = None
         for pno, page in enumerate(reader.pages, start=1):
             txt = page.extract_text() or ""
-            records.extend(_reconstruct_from_text_lines(txt.splitlines(), profile, tier, page_no=pno, source_bank=source_bank))
+            page_recs = _reconstruct_from_text_lines(
+                txt.splitlines(),
+                profile,
+                tier,
+                page_no=pno,
+                source_bank=source_bank,
+                initial_prev_bal=running_prev,
+            )
+            for r in page_recs:
+                if r.running_balance_ngn is not None:
+                    running_prev = Decimal(r.running_balance_ngn)
+            records.extend(page_recs)
         return profile, records
 
     if profile.doc_class in ("IMAGE_SCAN", "SCANNED_IMAGE_PDF"):
         from iffie.ocr_adapter import extract_ocr_pages
         ocr_pages = extract_ocr_pages(p)
         records: list[CanonicalRecord] = []
+        running_prev: Decimal | None = None
         for page_res in ocr_pages:
             page_recs = _reconstruct_from_text_lines(
                 page_res.text.splitlines(),
@@ -606,7 +622,11 @@ def ingest_document_to_ctl(
                 page_no=page_res.page_no,
                 source_bank=source_bank,
                 ocr_confidence=page_res.mean_confidence,
+                initial_prev_bal=running_prev,
             )
+            for r in page_recs:
+                if r.running_balance_ngn is not None:
+                    running_prev = Decimal(r.running_balance_ngn)
             for r in page_recs:
                 tagged = tuple(list(r.extraction_rules_applied) + ["OCR_TESSERACT_PAGE"])
                 records.append(CanonicalRecord(**{**r.to_dict(), "extraction_rules_applied": tagged}))

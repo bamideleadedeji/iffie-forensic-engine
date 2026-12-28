@@ -115,5 +115,34 @@ class TestLayoutClassificationAndBalanceInference(unittest.TestCase):
             self.assertEqual(recs[1].balance_check, "PASS")
 
 
+
+    def test_multipage_running_balance_continuity(self) -> None:
+        # Structural pattern: page 2 row 1 inherits page 1 closing balance and ignores trailing footer lines.
+        from iffie.ingestion_pipeline import DocumentProfile, _reconstruct_from_text_lines
+        prof = DocumentProfile(
+            source_file="anon.pdf",
+            source_sha256="a" * 64,
+            doc_class="SEARCHABLE_PDF",
+            extraction_route="TEXT_STREAM_THEN_SEMANTIC_RECONSTRUCTION",
+            page_count=2,
+            ocr_required=False,
+        )
+        p1 = [
+            "Opening Balance: 100,000.00 Cr",
+            "18-Jan-2016 OUTFLOW A 18-Jan-2016 20,000.00 80,000.00 Cr",
+        ]
+        p2 = [
+            "19-Jan-2016 INFLOW B 19-Jan-2016 15,000.00 95,000.00 Cr",
+            "Closing Balance: 95,000.00 Cr",
+            "Statement printed on May 22, 2026 11:25:43",
+        ]
+        r1 = _reconstruct_from_text_lines(p1, prof, "SEMI_STRUCTURED", page_no=1)
+        r2 = _reconstruct_from_text_lines(p2, prof, "SEMI_STRUCTURED", page_no=2, initial_prev_bal=None if not r1 else __import__("decimal").Decimal(r1[-1].running_balance_ngn))
+        self.assertEqual(len(r1), 1)
+        self.assertEqual(len(r2), 1)
+        self.assertEqual(r1[0].balance_check, "PASS")
+        self.assertEqual(r2[0].credit_ngn, "15000.00")
+        self.assertEqual(r2[0].balance_check, "PASS")
+
 if __name__ == "__main__":
     unittest.main()
