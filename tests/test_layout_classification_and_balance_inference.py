@@ -124,7 +124,7 @@ class TestLayoutClassificationAndBalanceInference(unittest.TestCase):
             source_sha256="a" * 64,
             doc_class="SEARCHABLE_PDF",
             extraction_route="TEXT_STREAM_THEN_SEMANTIC_RECONSTRUCTION",
-            page_count=2,
+            
             ocr_required=False,
         )
         p1 = [
