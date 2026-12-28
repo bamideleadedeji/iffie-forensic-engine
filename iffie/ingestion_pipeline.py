@@ -283,6 +283,7 @@ def _reconstruct_from_text_lines(
         return col_major
 
     blocks: list[tuple[int, int, list[str]]] = []
+    pre_ledger_lines: list[str] = []
     start_idx: int | None = None
     buf: list[str] = []
 
@@ -318,6 +319,8 @@ def _reconstruct_from_text_lines(
                 buf.append(s)
         elif buf:
             buf.append(s)
+        else:
+            pre_ledger_lines.append(s)
     if buf and start_idx is not None:
         blocks.append((start_idx, len(clean_lines), buf))
 
@@ -325,7 +328,7 @@ def _reconstruct_from_text_lines(
     layout_tag = f"LAYOUT_CLASS:{layout_info.layout_class.value}"
 
     out: list[CanonicalRecord] = []
-    prev_bal: Decimal | None = None
+    prev_bal: Decimal | None = extract_metadata_opening_balance(" ".join(pre_ledger_lines)) if pre_ledger_lines else None
     learned_order = "DR_CR_BAL"
     # Universal 2-row accounting lookahead: infer CR_DR_BAL vs DR_CR_BAL from row 0->1 balance transition
     if any(re.search(r"[0-9,]+\.\d{2}\s+-\s+[0-9,]+\.\d{2}", " ".join(b[2])) for b in blocks):
