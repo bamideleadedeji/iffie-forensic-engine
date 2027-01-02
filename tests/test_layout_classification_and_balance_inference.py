@@ -123,7 +123,7 @@ class TestLayoutClassificationAndBalanceInference(unittest.TestCase):
             source_file="anon.pdf",
             source_sha256="a" * 64,
             doc_class="SEARCHABLE_PDF",
-            extraction_route="TEXT_STREAM_THEN_SEMANTIC_RECONSTRUCTION",
+            extraction_route="TEXT_STREAM_THEN_SEMANTIC_RECONSTRUCTION", detected_columns=(), notes="anonymized multipage layout",
             
         )
         p1 = [
