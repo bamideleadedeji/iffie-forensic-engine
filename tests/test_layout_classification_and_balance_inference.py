@@ -125,7 +125,6 @@ class TestLayoutClassificationAndBalanceInference(unittest.TestCase):
             doc_class="SEARCHABLE_PDF",
             extraction_route="TEXT_STREAM_THEN_SEMANTIC_RECONSTRUCTION",
             
-            ocr_required=False,
         )
         p1 = [
             "Opening Balance: 100,000.00 Cr",
